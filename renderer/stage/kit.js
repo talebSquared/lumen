@@ -457,6 +457,11 @@
         world.traverse((x) => { if ((x.isMesh || x.isLine) && x.visible && !x.userData.noFit) { const b = new THREE.Box3().setFromObject(x); if (isFinite(b.min.x)) bb.union(b); } });
         world.rotation.y = ry;
         if (bb.isEmpty()) return;
+        // le contenu tourne autour de l'axe vertical (orbite) : on cadre tout le cercle qu'il balaie, pas seulement sa position du moment
+        if (o.orbit === 'full' || (o.orbit !== false && (o.sway ?? 0.35) > 0)) {
+          let r = 0; for (const x of [bb.min.x, bb.max.x]) for (const z of [bb.min.z, bb.max.z]) r = Math.max(r, Math.hypot(x, z));
+          if (o.orbit === 'full') { bb.min.x = bb.min.z = -r; bb.max.x = bb.max.z = r; }
+        }
         const size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
         const vfov = (camera.fov * Math.PI) / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
         // distance la plus proche où les 8 coins du contenu restent dans l'image (avec marge pour les étiquettes)
@@ -476,7 +481,8 @@
         if (o.orbit === 'full') world.rotation.y = t * (o.speed ?? 0.25);
         B.frame(t, dt);
         if (typeof update === 'function') update(t, dt);
-        if (autoFrame && (t < 0.05 || Math.abs(t - 1.3) < dt || Math.abs(t - 3) < dt)) measure();
+        // mesures répétées : des objets peuvent apparaître ou bouger après le début (k.repeat, k.move…)
+        if (autoFrame && (t < 0.05 || (t < 10 && Math.floor(t / 0.8) !== Math.floor((t - dt) / 0.8)))) measure();
         if (autoFrame && fit.ready && !view.engaged()) {
           const k = Math.min(1, dt * 2.5);
           fit.c.lerp(fit.c1, k); fit.d += (fit.d1 - fit.d) * k;

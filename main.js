@@ -12,6 +12,7 @@ const drawer = require('./src/drawer');
 const desktop = require('./src/desktop');
 const quick = require('./src/quick');
 const reflex = require('./src/reflex');
+const websearch = require('./src/websearch'); // recherche web gratuite (DuckDuckGo, Open-Meteo) résumée par Gemini
 const front = require('./src/front'); // standardiste Gemini : répond seul aux messages simples, confie le reste à Claude
 const DESK_TOOLS = /^mcp__lumen__(ecran|cliquer|taper|touches|defiler|glisser)$/; // outils qui pilotent la souris et le clavier
 const usage = require('./src/usage');
@@ -221,7 +222,7 @@ async function getSession() {
     full: fullBrain(),
     model: config.model && config.model !== 'auto' ? config.model : 'sonnet', // Sonnet par défaut (économie) ; « passe en Opus » pour un gros chantier
     thinking: config.maxThinking ?? (fullBrain() ? 4096 : 2048), maxContext: config.maxContext || 40000,
-    session: config.sessions[sessKey(engine.id)],
+    session: freshEnough() ? config.sessions[sessKey(engine.id)] : undefined,
     mcp: {
       command: process.execPath,
       args: [path.join(ROOT, 'src', 'mcp', 'lumen-mcp.js')],
@@ -229,6 +230,7 @@ async function getSession() {
     },
     onEvent: (ev) => {
       if (ev.type === 'tool') {
+        guard.tools++; if (guard.tools > guardCfg().maxTools) budgetStop(`${guard.tools} actions pour une seule demande`);
         const d = describeTool(ev.name, ev.input); if (d) send('engine', { type: 'tool', ...d });
         // Il passe à autre chose (commande, fichiers, recherche…) : il ne pilote plus la souris, donc il sort du mode bureau.
         // Sinon l'utilisateur qui touche sa souris pendant une longue commande « reprenait la main » et cassait le travail.
@@ -239,9 +241,10 @@ async function getSession() {
       if (ev.type === 'text') claudeSaid += ev.text; // les réponses de Claude rejoignent le fil du standardiste
       if (ev.type === 'turn_done') {
         desktop.leave(); // fin du tour : l'orbe arrête d'agir et flotte dans un coin du bureau
-        if (ev.session) { config.sessions[sessKey(engine.id)] = ev.session; saveConfig(); }
+        if (ev.session) { config.sessions[sessKey(engine.id)] = ev.session; config.sessionAt = Date.now(); saveConfig(); }
         send('work', { kind: 'done' });
         front.remember('model', claudeSaid); claudeSaid = '';
+        costLine(); // d'où vient le coût de ce message (relecture, nouveau contenu, réécriture et sa cause, réponse)
       }
       send('engine', ev);
     },
@@ -256,6 +259,7 @@ const ASK_MODEL = /\b(?:passe|bascule|utilise|prends|mets|reviens|repasse|change
 const ASK_BRAIN = /\b(?:passe|bascule|mets|reviens|repasse|change)\b[^.?!]{0,25}\b(?:mode|cerveau)\s+(l[ée]ger|complet)\b/i;
 async function say(text) {
   desktop.resume();
+  guard.tools = 0; guard.tripped = false; guard.startPct = usage.snapshot().five?.pct ?? null;
   const b = ASK_BRAIN.exec(String(text).replace(/^\[[\s\S]*?\]\s*/, ''));
   if (b) {
     const brain = /^l/i.test(b[1]) ? 'leger' : 'complet';
@@ -267,16 +271,55 @@ async function say(text) {
   try {
     const s = await getSession();
     const want = ASK_MODEL.exec(String(text).replace(/^\[[\s\S]*?\]\s*/, ''));
-    if (want && s.setModel && s.setModel(want[1].toLowerCase())) {
-      config.model = want[1].toLowerCase(); saveConfig();
-      send('engine', { type: 'tool', icon: 'agent', label: 'Modèle : ' + MODEL_LABEL[config.model] });
+    // Changer de modèle en cours de conversation fait réécrire TOUT le cache (≈ 12× le prix d'une relecture).
+    // Donc on ne change jamais le modèle de la conversation à la voix : « passe en Opus » = ce travail est confié à un sous-agent Opus,
+    // qui part d'un contexte neuf et court ; la conversation principale garde son modèle et son cache.
+    let opusNote = '';
+    if (want) {
+      const m = want[1].toLowerCase();
+      if (m === 'opus') { opusNote = "[Pour cette demande, l'utilisateur veut Opus : délègue le travail à un sous-agent (outil Agent, model: \"opus\") avec une consigne complète et autonome, puis résume son résultat en une phrase.]\n"; send('engine', { type: 'tool', icon: 'agent', label: 'Modèle : Opus (sous-agent, pour cette demande)' }); }
+      else if (s.setModel && s.setModel(m)) { config.model = m; saveConfig(); send('engine', { type: 'tool', icon: 'agent', label: 'Modèle : ' + MODEL_LABEL[m] }); }
     }
     // ce que Lumen a fait tout seul depuis le dernier message (réflexes), pour que le cerveau garde le fil
     const notes = localNotes.splice(0);
-    s.send(notes.length ? `[Entre-temps, Lumen a exécuté seul (sans toi) : ${notes.join(' ; ')}]\n${text}` : text);
+    s.send(opusNote + (notes.length ? `[Entre-temps, Lumen a exécuté seul (sans toi) : ${notes.join(' ; ')}]\n${text}` : text));
   }
   catch (e) { send('engine', { type: 'turn_done', error: e.message }); }
 }
+// ---------------- détail du coût de chaque message ----------------
+const SHORT = (k) => k.replace('Relecture du cache', 'relecture').replace('Nouveau contenu (messages, résultats d’outils)', 'nouveau contenu').replace('Réponse et réflexion', 'réponse')
+  .replace(/^Réécriture : (.*)$/, 'RÉÉCRITURE ($1)').replace('Sous-agents et appels internes de Claude Code', 'sous-agents').replace(/^Sous-agent · /, 'sous-agent ').toLowerCase().replace('réécriture (', 'RÉÉCRITURE (');
+const kfmt = (n) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n));
+function costLine() {
+  const snap = usage.snapshot(), rows = snap.detail?.last || [];
+  if (!rows.length) return;
+  const total = snap.last?.estimated;
+  const parts = rows.slice(0, 5).map((r) => `${SHORT(r.key)} ${Math.round(r.share)} %${r.tokens ? ' (' + kfmt(r.tokens) + ')' : ''}`);
+  send('engine', { type: 'tool', icon: 'agent', label: (total != null ? `Coût ≈ ${total.toFixed(2).replace('.', ',')} % : ` : 'Coût : ') + parts.join(' · ') });
+}
+
+// ---------------- garde-fou de crédit ----------------
+// Réglables dans config.json (budget) : turnPct = % max de la fenêtre de 5 h pour UNE demande ; maxTools = actions max par demande ;
+// convPct = % max pour toute la conversation Lumen ; windowPct = au-delà de ce remplissage de la fenêtre, Claude n'est plus appelé.
+const guard = { tools: 0, startPct: null, tripped: false, unlock: false };
+const guardCfg = () => ({ turnPct: 4, maxTools: 30, convPct: 20, windowPct: 85, ...(config.budget || {}) });
+const freshEnough = () => Date.now() - (config.sessionAt || 0) < 55 * 60 * 1000; // cache Claude = 1 h : au-delà, reprendre coûterait une réécriture complète → session neuve
+function budgetStop(why) {
+  if (guard.tripped || !sess || !sess.busy) return;
+  guard.tripped = true; sess.interrupt();
+  send('engine', { type: 'tool', icon: 'agent', label: 'Garde-fou crédit : ' + why });
+  send('engine', { type: 'text', text: `J'ai arrêté pour protéger tes crédits : ${why}. Dis « continue » si tu veux que je poursuive. ` });
+}
+// → raison du blocage, ou null
+function budgetBlocked() {
+  if (guard.unlock) return null;
+  const snap = usage.snapshot(), c = guardCfg();
+  if (snap.five?.pct >= c.windowPct) return `ta fenêtre de 5 heures est déjà à ${Math.round(snap.five.pct)} %`;
+  const conv = snap.conv?.estimated ?? snap.conv?.measured;
+  if (conv != null && conv >= c.convPct) return `cette conversation a déjà pris ${Math.round(conv)} % de ta fenêtre`;
+  return null;
+}
+const ASK_UNLOCK = /(d[ée]bloque|force|quand m[êe]me|ignore le (budget|garde-fou))/i;
 function stopEngine() { if (sess) sess.interrupt(); }
 function closeSession() { if (sess) { sess.close(); sess = null; sessEngine = null; } }
 
@@ -300,8 +343,10 @@ function startDraw({ brief }) {
   send('draw', { id, phase: 'start', brief });
   (async () => {
     let code = null, error = null;
-    for (let attempt = 0; attempt < (config.drawAttempts || 1); attempt++) {
-      try { code = await drawer.draw(brief, { retry: error && code ? { code, error } : null, model: attempt === 0 ? (config.drawModel || 'sonnet') : (config.drawRetryModel || 'sonnet'), cwd: WORKSPACE }); }
+    // 1er essai : Gemini (gratuit) s'il est disponible ; en cas d'erreur, Claude Sonnet corrige avec le message d'erreur
+    const first = config.drawModel || (front.available() && config.front !== 'off' ? 'gemini' : 'sonnet');
+    for (let attempt = 0; attempt < (config.drawAttempts || 2); attempt++) {
+      try { code = await drawer.draw(brief, { retry: error && code ? { code, error } : null, model: attempt === 0 ? first : (config.drawRetryModel || 'sonnet'), cwd: WORKSPACE }); }
       catch (e) { error = e.message; code = null; continue; }
       const v = await uiCall('drawn', { id, code }); // l'interface valide la scène puis l'affiche
       if (v.ok) return send('draw', { id, phase: 'done' });
@@ -313,7 +358,11 @@ function startDraw({ brief }) {
 }
 
 // ---------------- consommation (fenêtre de 5 h du plan) ----------------
-usage.on((snap) => send('usage', snap));
+usage.on((snap) => {
+  send('usage', snap);
+  const pct = snap.five?.pct;
+  if (sess && sess.busy && pct != null && guard.startPct != null && pct - guard.startPct >= guardCfg().turnPct) budgetStop(`${Math.round(pct - guard.startPct)} % de ta fenêtre de 5 h pour une seule demande`);
+});
 // Sonde : un appel minuscule à Haiku pour lire le pourcentage actuel (coût négligeable).
 let probing = null;
 function probeUsage() {
@@ -354,6 +403,8 @@ const useFront = () => config.front !== 'off' && front.available();
 const ASK_FRONT = /\b(d[ée]sactive|coupe|enl[èe]ve|arr[êe]te|active|r[ée]active|remets|rallume)\b[^.?!]{0,20}\bgemini\b/i;
 async function reflexOrSay(text) {
   const clean = String(text).replace(/^\[[\s\S]*?\]\s*/, '');
+  // « débloque » : Claude de nouveau autorisé malgré le plafond de conversation (jusqu'à la prochaine nouvelle conversation)
+  if (ASK_UNLOCK.test(clean) && clean.split(/s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
   const sw = ASK_FRONT.exec(clean);
   if (sw) {
     config.front = /^(d|c|e|arr)/i.test(sw[1]) ? 'off' : 'gemini'; saveConfig();
@@ -365,7 +416,7 @@ async function reflexOrSay(text) {
     try {
       const out = await quick[r.kind](r.args);
       note(`« ${cut(clean, 120)} » → ${out.label || r.kind}`);
-      front.remember('user', clean); front.remember('model', r.reply);
+      front.remember('user', clean); front.remember('model', r.reply); usage.countFree('reflexe');
       return { local: true, reply: r.reply, label: out.label || r.kind };
     } catch { /* réflexe impossible (appli introuvable…) : le cerveau s'en charge */ }
   }
@@ -374,24 +425,33 @@ async function reflexOrSay(text) {
     try {
       const f = await front.handle(text);
       if (!f.delegate) {
-        const labels = [];
+        const labels = []; let found = '';
         for (const a of f.actions) {
           if (a.name === 'dessiner') { startDraw({ brief: a.args.brief }); labels.push('Dessin : ' + cut(a.args.brief, 40)); }
+          else if (a.name === 'rechercher_web') { // recherche gratuite (DuckDuckGo / Open-Meteo + Gemini) ; en cas d'échec, Claude prend le relais
+            send('engine', { type: 'tool', icon: 'agent', label: 'Je cherche sur le web (gratuit) : ' + cut(a.args.question, 50) });
+            const w = await websearch.answer(String(a.args.question || clean)); found = w.reply; labels.push(w.label); usage.countFree('recherche');
+          }
           else if (quick[a.name]) { const out = await quick[a.name](a.args); labels.push(out.label || a.name); }
         }
-        const reply = f.reply || "C'est parti.";
+        const reply = found || f.reply || "C'est parti.";
         front.remember('model', reply);
         note(`« ${cut(clean, 120)} » → Gemini a ${labels.length ? 'fait : ' + labels.join(', ') + ', et ' : ''}répondu : « ${cut(reply, 160)} »`);
-        return { local: true, reply, label: labels.join(' · ') || 'Réponse rapide (Gemini)' };
+        if (!found) usage.countFree('gemini');
+        return { local: true, reply, label: labels.join(' · ') || 'Réponse rapide (Gemini, gratuit)' };
       }
     } catch (e) { console.log('[standardiste]', e.message); } // Gemini indisponible ou action impossible : Claude prend le relais
   } else front.remember('user', clean);
+  // pendant un travail de Claude, un simple bruit de voix (« hum », « euh », « attends ») ne lui est pas envoyé : chaque message relance un appel complet
+  if (sess && sess.busy && /^(h+u+m+|e+u+h+|a+h+|o+h+|b+o+n+|attends?( un peu)?|mmh*|hein|voil[aà])[ .,!?…]*$/i.test(clean.trim())) return { local: true, reply: '', label: '' };
+  const blocked = budgetBlocked();
+  if (blocked) return { local: true, reply: `Je n'appelle pas Claude : ${blocked}. Je réponds seulement aux questions simples. Dis « débloque » pour passer outre, ou ouvre une nouvelle conversation.`, label: 'Garde-fou crédit' };
   say(text);
   return { local: false };
 }
 ipcMain.handle('say', (_e, text) => reflexOrSay(String(text)));
 ipcMain.handle('stop', () => stopEngine());
-ipcMain.handle('reset', () => { usage.resetConversation(); closeSession(); delete config.sessions[sessKey(config.engine)]; saveConfig(); });
+ipcMain.handle('reset', () => { guard.unlock = false; usage.resetConversation(); closeSession(); delete config.sessions[sessKey(config.engine)]; saveConfig(); });
 ipcMain.handle('set-config', (_e, patch) => {
   if (patch.engine && patch.engine !== config.engine) closeSession();
   // cerveau (complet / léger) : chacun a sa propre session → on repart sur la bonne
@@ -424,7 +484,24 @@ function createWindow() {
   // l'utilisateur reprend la main pendant que Lumen agit : moteur interrompu ET voix coupée tout de suite
   quick.warm(); // liste des applications installées, prête pour « ouvre … »
   desktop.init(win, { onStop: (why) => { stopEngine(); send('hush', { why }); send('engine', { type: 'tool', icon: 'agent', label: 'Vous avez repris la main' }); } });
-  win.once('ready-to-show', () => win.show());
+  // Démarrage : l'orbe de Lumen flotte sur le bureau pendant le chargement (au moins 1,8 s), puis s'efface et la fenêtre s'ouvre.
+  const splash = new BrowserWindow({ width: 360, height: 360, center: true, frame: false, transparent: true, resizable: false, movable: false,
+    alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false, show: false, backgroundColor: '#00000000' });
+  splash.setIgnoreMouseEvents(true);
+  splash.loadFile(path.join(ROOT, 'renderer', 'splash.html'));
+  splash.once('ready-to-show', () => splash.showInactive());
+  const t0 = Date.now();
+  let shown = false;
+  const reveal = () => {
+    if (shown) return; shown = true;
+    setTimeout(() => {
+      if (!splash.isDestroyed()) splash.webContents.executeJavaScript("document.body.classList.add('out')").catch(() => {});
+      setTimeout(() => { if (!win.isDestroyed()) win.show(); }, 220);
+      setTimeout(() => { if (!splash.isDestroyed()) splash.destroy(); }, 600);
+    }, Math.max(0, 1800 - (Date.now() - t0)));
+  };
+  win.once('ready-to-show', reveal);
+  setTimeout(reveal, 12000); // filet de sécurité
 
   // Mode test : LUMEN_AUTOSAY="…" envoie une demande, LUMEN_SNAP=<dossier> enregistre une capture toutes les 4 s.
   // Mode test : LUMEN_CONSOLE=1 affiche les messages de la scène (erreurs des dessins) dans la console.

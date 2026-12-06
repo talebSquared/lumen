@@ -285,3 +285,18 @@ body.has-side .stage { --l: calc(min(380px, 34vw) + 40px); }
 .primary:hover { opacity: .88; }
 @keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
 .menu-field[hidden] { display: none; }
+
+/* --- détail du coût (menu LUMEN) --- */
+.cost-rows { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.cost-row { font-size: 12px; color: var(--ink-2); }
+.cost-top { display: flex; justify-content: space-between; gap: 10px; }
+.cost-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cost-top b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; flex: none; }
+.cost-bar { height: 4px; border-radius: 4px; background: var(--soft, #f1f1f3); margin: 4px 0 2px; overflow: hidden; }
+.cost-bar i { display: block; height: 100%; background: var(--accent, #2f6bff); border-radius: 4px; }
+.cost-row.bad .cost-bar i { background: #e5484d; }
+.cost-row.bad .cost-top span { color: #b4232a; }
+.cost-sub { font-size: 11px; color: var(--muted); }
+.cost-empty { font-size: 12px; color: var(--muted); }
+.up-row:has(#costFree) { flex-direction: column; gap: 2px; }
+#costFree { font-weight: 500; }

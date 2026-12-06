@@ -61,6 +61,14 @@ function shutdown() { for (const p of spare.values()) kill(p.child); spare.clear
 
 // → Promise<string> (code de la scène). retry = { code, error } pour corriger un essai raté.
 async function draw(brief, { retry, model = 'haiku', cwd, timeout = 150000 } = {}) {
+  // Gemini (gratuit) : premier essai ; s'il échoue, Lumen relance avec Claude (voir startDraw dans main.js)
+  if (model === 'gemini') {
+    const text = retry
+      ? `Commande : ${brief}\n\nTon code précédent a échoué avec l'erreur :\n${retry.error}\n\nCode :\n\`\`\`js\n${retry.code}\n\`\`\`\nCorrige-le et renvoie le code complet.`
+      : `Commande : ${brief}`;
+    const r = await require('./gemini').generate({ system: SYSTEM, contents: [{ role: 'user', parts: [{ text }] }], timeout: 30000, thinking: 'low', maxTokens: 8000 });
+    return extract(r.text);
+  }
   const bin = await locate();
   if (!bin) throw new Error('Claude Code introuvable pour le dessinateur.');
   const prompt = retry
@@ -82,4 +90,4 @@ async function draw(brief, { retry, model = 'haiku', cwd, timeout = 150000 } = {
   });
 }
 
-module.exports = { draw, warm, shutdown };
+module.exports = { draw, warm, shutdown, SYSTEM, extract };

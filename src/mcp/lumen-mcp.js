@@ -196,4 +196,15 @@ server.registerTool('gemini', {
   } catch (e) { return { content: [{ type: 'text', text: 'Gemini indisponible : ' + e.message + ' — lis toi-même.' }], isError: true }; }
 });
 
+// Recherche web gratuite (DuckDuckGo + Open-Meteo, résumé par Gemini) : à préférer à WebSearch pour un fait simple
+const websearch = require('../websearch');
+server.registerTool('recherche_web', {
+  title: 'Recherche web gratuite',
+  description: "Recherche web GRATUITE (ne consomme pas tes crédits) : météo, actualité, prix, résultat, fait récent. Renvoie une réponse courte et ses sources. À préférer à WebSearch pour toute question factuelle simple ; garde WebSearch / WebFetch pour une recherche approfondie.",
+  inputSchema: { question: z.string().min(3).describe('question complète en français, avec le lieu ou le sujet précis') },
+}, async ({ question }) => {
+  try { const r = await websearch.answer(question); return { content: [{ type: 'text', text: r.reply + '\nSources : ' + r.sources.join(' ; ') }] }; }
+  catch (e) { return { content: [{ type: 'text', text: 'Recherche gratuite impossible : ' + e.message + ' — utilise WebSearch.' }], isError: true }; }
+});
+
 server.connect(new StdioServerTransport());

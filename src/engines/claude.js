@@ -38,17 +38,16 @@ module.exports = {
         '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
         '--permission-mode', 'auto', '--model', current,
         // complet : tout le Claude Code de l'utilisateur, sauf l'extension superpowers (procédures écrites inutiles à l'oral, ≈ 2 000 jetons par requête)
-        // + résumé automatique de la conversation dès 60 000 jetons (au lieu de 400 000 dans les réglages de l'utilisateur) :
+        // + résumé automatique de la conversation dès 100 000 jetons (au lieu de 400 000 dans les réglages de l'utilisateur) :
         //   chaque requête relit tout le contexte, c'est 2/3 du coût ; un contexte plafonné garde le prix par message stable.
         ...(full ? ['--settings', JSON.stringify({
           enabledPlugins: { 'superpowers@anthropic-plugin-directory': false },
-          modelSettings: Object.fromEntries(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map((m) => [m, { autoCompactWindow: 60000 }])),
+          modelSettings: Object.fromEntries(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map((m) => [m, { autoCompactWindow: 100000 }])),
         })] : [
           // mode léger (économie) : ni extensions, ni hooks, ni connecteurs, ni compétences de l'utilisateur ; seulement l'outil Lumen et les outils de base
           '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands',
           '--tools', 'Bash,Read,Edit,Write,Glob,Grep,Agent,WebSearch,WebFetch',
         ]),
-        '--system-prompt-snapshot', 'off', // le prompt et la notice des outils restent à jour même en reprenant une session
         '--append-system-prompt', systemPrompt,
         '--mcp-config', mcpConfig,
         '--allowedTools', 'mcp__lumen',

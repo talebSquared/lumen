@@ -406,8 +406,8 @@ function send(text, note = '') {
     if (!r || !r.local) return;
     // réflexe exécuté sans le cerveau : courte confirmation à voix haute, et Lumen redevient libre
     // (s'il travaillait déjà sur autre chose, ce travail continue)
-    addMsg('tool', `<span class="ic">${ICONS.agent || '•'}</span>${esc(r.label)}`);
-    onText(r.reply + ' '); flushText();
+    if (r.label) addMsg('tool', `<span class="ic">${ICONS.agent || '•'}</span>${esc(r.label)}`);
+    if (r.reply) { onText(r.reply + ' '); flushText(); }
     if (!during) { S.busy = false; render(); if (!S.speaking && !queue.length) idleCaption(); }
   });
 }
@@ -834,6 +834,19 @@ setInterval(() => { const st = state(), l = st === 'speaking' ? Math.min(1, spea
     $('upSrcMoteur').textContent = src.moteur != null ? pct(src.moteur, 2) : '—';
     $('upSrcArbitre').textContent = src.arbitre != null ? pct(src.arbitre, 2) : '—';
     $('upSrcDessin').textContent = src.dessin != null ? pct(src.dessin, 2) : '—';
+    // détail : relecture du cache, nouveau contenu, réécritures (avec leur cause), réponses, sous-agents, dessins
+    const d = s.detail || {};
+    const kfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n));
+    const fill = (id, rows) => {
+      const el = $(id); if (!rows || !rows.length) return;
+      el.innerHTML = rows.map((r) => `<div class="cost-row${/^Réécriture/.test(r.key) ? ' bad' : ''}" title="${esc(r.key)}">
+        <div class="cost-top"><span>${esc(r.key)}</span><b>${r.pct != null ? pct(r.pct, 2) : Math.round(r.share) + ' %'}</b></div>
+        <div class="cost-bar"><i style="width:${Math.min(100, r.share).toFixed(1)}%"></i></div>
+        <div class="cost-sub">${Math.round(r.share)} % du coût${r.tokens ? ' · ' + kfmt(r.tokens) + ' jetons' : ''}</div></div>`).join('');
+    };
+    fill('costLast', d.last); fill('costConv', d.conv);
+    const f = d.free || {};
+    $('costFree').textContent = `${f.gemini || 0} réponses · ${f.recherche || 0} recherches · ${f.reflexe || 0} réflexes`;
     $('upReset').textContent = s.five ? until(s.five.resetsAt) : '—';
     $('upWeek').textContent = s.week ? pct(s.week.pct, 0) : '—';
     $('upNote').textContent = !s.five ? 'Lecture en cours…'
