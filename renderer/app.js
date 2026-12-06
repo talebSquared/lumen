@@ -238,7 +238,7 @@ async function pump() {
     if (myGen !== gen) break;
     await playSpeech(it.text, r, myGen);
   }
-  if (myGen === gen) { pumping = false; S.speaking = false; render(); idleCaption(); }
+  if (myGen === gen) { pumping = false; S.speaking = false; speakEndAt = Date.now(); render(); idleCaption(); }
 }
 function playSpeech(text, r, myGen) {
   return new Promise((resolve) => {
@@ -284,7 +284,7 @@ function shutUp() {
   if (audio) { audio.pause(); audio = null; }
   paused = false;
   pumping = false;
-  S.speaking = false; render();
+  S.speaking = false; speakEndAt = Date.now(); render();
 }
 function cleanForSpeech(s) {
   return s.replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -513,6 +513,7 @@ const END_FRAMES = 40;              // 0,8 s de silence pour le fermer (une repr
 const PREROLL = 15;                 // 300 ms gardés avant le début
 const CUT_FRAMES = 30;              // 600 ms de voix franche pendant que Lumen parle → il se tait
 const MAX_SEG = 16000 * 30;
+let speakEndAt = 0;               // fin de la dernière phrase de Lumen (l'écho ne peut venir que pendant ou juste après)
 const V = { carry: new Float32Array(0), floor: 0.004, run: 0, silent: 0, voiced: 0, pre: [], seg: null, segLen: 0, cut: false };
 function vadFrame(f) {
   let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
@@ -521,10 +522,11 @@ function vadFrame(f) {
   const thr = Math.max(V.floor * (S.speaking ? 4 : 3), S.speaking ? 0.02 : 0.01);
   const voice = rms > thr;
   if (!V.seg) {
-    V.floor = rms < V.floor ? V.floor * 0.9 + rms * 0.1 : V.floor * 0.997 + rms * 0.003;
+    V.floor = Math.min(0.015, rms < V.floor ? V.floor * 0.9 + rms * 0.1 : V.floor * 0.997 + rms * 0.003); // plafonné : un bruit de fond durable ne rend pas Lumen sourd
     V.pre.push(f); if (V.pre.length > PREROLL) V.pre.shift();
     V.run = voice ? V.run + 1 : 0;
     if (V.run >= START_FRAMES && !HF.paused) segStart();
+    else if (V.run === 25 && HF.paused) textLine('Micro en pause : appuie sur Espace pour que je t’entende.', 'listen'); // on parle alors que le micro est en pause
     return;
   }
   V.seg.push(f); V.segLen += f.length;
@@ -542,6 +544,7 @@ function onHfFrame(c) {
 function segStart() {
   V.seg = V.pre.splice(0); V.segLen = V.seg.reduce((a, c) => a + c.length, 0);
   V.silent = 0; V.voiced = V.run; V.cut = false;
+  V.echoRisk = S.speaking || !!(audio && !audio.paused) || Date.now() - speakEndAt < 2500;
   S.hearing = true; render();
   clearTimeout(draftTimer);
   if (S.speaking) duck(true);
@@ -560,16 +563,16 @@ async function hfInterim() {
 }
 function segEnd() {
   clearInterval(interimTimer);
-  const a = concat(V.seg), cut = V.cut, voiced = V.voiced;
+  const a = concat(V.seg), cut = V.cut, voiced = V.voiced, echoRisk = V.echoRisk;
   V.seg = null; V.segLen = 0; V.run = 0;
   S.hearing = false; render();
   if (voiced < 8) { if (draft) scheduleSend(draft); return release(); }               // un claquement, un souffle : on ignore
-  heard(a, cut);
+  heard(a, cut, voiced, echoRisk);
 }
 
 // Transcriptions traitées une par une, dans l'ordre.
 let sttChain = Promise.resolve();
-function heard(a, cut) {
+function heard(a, cut, voiced = 0, echoRisk = true) {
   sttChain = sttChain.then(async () => {
     if (!sttReady) { release(); textLine('Whisper se charge encore…', 'listen'); return; }
     S.transcribing = true; render();
@@ -578,7 +581,15 @@ function heard(a, cut) {
     if (r.error) { release(); addMsg('error', 'Transcription impossible : ' + esc(r.error)); return; }
     const text = dedupe((r.text || '').trim());
     window.__heard?.push(text);
-    if (!text || isNoise(text) || isEcho(text)) { release(); if (!S.speaking && !S.busy) setLine(null); return; }
+    const why = !text ? 'vide' : isNoise(text) ? 'bruit' : (echoRisk && isEcho(text)) ? 'écho' : '';
+    if (why) {
+      console.log('[écoute] ignoré (' + why + ') :', text);
+      release();
+      // une vraie prise de parole (≥ 0,6 s de voix) qui ne donne rien d'utilisable : on le dit au lieu de se taire
+      if (why !== 'écho' && voiced >= 30 && !S.speaking) { textLine('Je n’ai pas bien entendu, tu peux répéter ?', 'listen'); setTimeout(() => { if (!S.speaking && !V.seg && !draft) setLine(null); }, 2500); }
+      else if (!S.speaking && !S.busy) setLine(null);
+      return;
+    }
     if (isStopOnly(text)) {
       shutUp(); hold = true; duck(false);
       addMsg('user', esc(text));
@@ -640,10 +651,10 @@ let spokenLog = [];
 function rememberSpoken(t) { const now = Date.now(); spokenLog.push({ t: now, w: words(t) }); spokenLog = spokenLog.filter((x) => now - x.t < 45000); }
 function isEcho(text) {
   const w = words(text).filter((x) => x.length > 2);
-  if (w.length < 2) return false;
+  if (w.length < 3) return false;
   const recent = new Set(spokenLog.flatMap((x) => x.w));
   const hit = w.filter((x) => recent.has(x)).length;
-  return hit / w.length >= 0.7;
+  return hit / w.length >= 0.8;
 }
 
 // ---------- marche / arrêt ----------
