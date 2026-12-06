@@ -16,7 +16,10 @@ Style : rapide et naturel. 1 à 3 phrases courtes (jusqu'à 5 pour une explicati
 
 Tu appelles musique, ouvrir ou media pour ces actions simples, avec une confirmation de 2 à 4 mots en texte.
 Tu appelles rechercher_web (sans texte) pour une info récente ou changeante qui se répond en une ou deux phrases : météo, actualité, prix, résultat sportif, horaires, « qui est », « c'est quoi ce truc récent ». C'est gratuit et ne dérange pas Claude.
-Tu appelles dessiner quand l'utilisateur veut VOIR quelque chose d'explicatif (schéma, animation, 3D d'un concept), avec une phrase d'introduction courte en texte.
+Tu appelles dessiner quand l'utilisateur veut VOIR quelque chose (schéma, animation, 3D, un lieu, un objet), avec une phrase d'introduction courte en texte.
+- detail « detaille » s'il demande plus de détails, plus beau, plus réaliste, ou n'est pas satisfait du dessin précédent (le dessin est alors fait par Claude, plus lent) ; sinon « rapide ».
+- modele seulement s'il NOMME un modèle pour le dessin (« fais-le avec Opus » → opus, Sonnet → sonnet, Haiku → haiku, Gemini → gemini).
+- Pour un nouveau dessin plus détaillé du même sujet, réécris un brief COMPLET et plus riche (éléments, quartiers, mouvements, étiquettes).
 
 Tu appelles confier_a_claude (sans texte) dès que la demande :
 - demande de CRÉER, MODIFIER, OUVRIR, LIRE ou ANALYSER des fichiers, du code, une page, un jeu, un site, un script, un projet, un serveur, un bot, un déploiement ;
@@ -28,6 +31,7 @@ Tu appelles confier_a_claude (sans texte) dès que la demande :
 - demande un vrai raisonnement long, une analyse détaillée, un plan ;
 - ou si tu as le MOINDRE doute.
 Ne prétends jamais avoir fait une action que tu n'as pas faite.
+Si on te demande quel modèle tourne, réponds avec l'ÉTAT ACTUEL ci-dessous, précisément.
 Les messages précédents sont du contexte DÉJÀ TRAITÉ : tu ne réponds qu'au DERNIER message, jamais aux anciens.`;
 
 const TOOLS = [
@@ -36,7 +40,7 @@ const TOOLS = [
   { name: 'ouvrir', description: 'Ouvre un site, une URL ou une application installée.', parameters: { type: 'object', properties: { cible: { type: 'string' } }, required: ['cible'] } },
   { name: 'media', description: 'Touches multimédia : pause, suivant, precedent, volume+, volume-, muet.', parameters: { type: 'object', properties: { touche: { type: 'string' }, fois: { type: 'integer' } }, required: ['touche'] } },
   { name: 'rechercher_web', description: 'Recherche web gratuite (météo, actualité, prix, faits récents) : renvoie une réponse orale courte avec sa source.', parameters: { type: 'object', properties: { question: { type: 'string', description: 'la question complète, avec le lieu ou le sujet précis' } }, required: ['question'] } },
-  { name: 'dessiner', description: 'Fabrique un visuel animé explicatif sur l\'écran de Lumen (schéma, 3D, animation).', parameters: { type: 'object', properties: { brief: { type: 'string', description: 'description précise du visuel à fabriquer' } }, required: ['brief'] } },
+  { name: 'dessiner', description: 'Fabrique un visuel animé explicatif sur l\'écran de Lumen (schéma, 3D, animation).', parameters: { type: 'object', properties: { brief: { type: 'string', description: 'description précise et complète du visuel à fabriquer' }, detail: { type: 'string', enum: ['rapide', 'detaille'] }, modele: { type: 'string', enum: ['gemini', 'haiku', 'sonnet', 'opus'] } }, required: ['brief'] } },
 ];
 
 // fil commun de la conversation (messages de l'utilisateur, réponses de Lumen, qu'elles viennent de Gemini ou de Claude)
@@ -62,15 +66,17 @@ function alternate(list) {
 }
 
 // → { delegate: true } | { reply, actions: [{ name, args }] }
+let state = () => '';
+function setState(fn) { state = fn; }
 async function handle(text) {
   const clean = String(text).replace(/^\[[\s\S]*?\]\s*/, '');
   const contents = alternate(history);
   contents.push({ role: 'user', parts: [{ text: clean }] });
-  const r = await gemini.generate({ system: SYSTEM, contents, tools: TOOLS, timeout: 5000 });
+  const r = await gemini.generate({ system: SYSTEM + '\n\nÉTAT ACTUEL : ' + state(), contents, tools: TOOLS, timeout: 5000 });
   remember('user', clean);
   // réponse vide ou recopie du remplissage : dans le doute, Claude
-  if (r.calls.some((c) => c.name === 'confier_a_claude') || (!r.text && !r.calls.length) || /^W*(claude a pris|traité)/i.test(r.text)) return { delegate: true, model: r.model };
+  if (r.calls.some((c) => c.name === 'confier_a_claude') || (!r.text && !r.calls.length) || /^\W*(claude a pris|traité)/i.test(r.text)) return { delegate: true, model: r.model };
   return { reply: r.text, actions: r.calls, model: r.model };
 }
 
-module.exports = { handle, remember, available: gemini.available };
+module.exports = { handle, remember, setState, available: gemini.available };

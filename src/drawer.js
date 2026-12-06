@@ -60,13 +60,17 @@ async function warm(model = 'haiku', cwd) { const bin = await locate(); if (bin 
 function shutdown() { for (const p of spare.values()) kill(p.child); spare.clear(); }
 
 // → Promise<string> (code de la scène). retry = { code, error } pour corriger un essai raté.
-async function draw(brief, { retry, model = 'haiku', cwd, timeout = 150000 } = {}) {
+const DETAIL = `
+
+VERSION DÉTAILLÉE demandée : ignore la limite de 30 à 50 lignes. Fais un visuel riche et soigné (80 à 200 lignes) : beaucoup d'éléments distincts, proportions et positions crédibles, étiquettes des lieux ou parties clés, mouvements discrets (lumières, circulation, rotation lente). Toujours un code sans erreur.`;
+async function draw(brief, { retry, model = 'haiku', cwd, timeout = 150000, detail = false } = {}) {
+  if (detail) brief += DETAIL;
   // Gemini (gratuit) : premier essai ; s'il échoue, Lumen relance avec Claude (voir startDraw dans main.js)
   if (model === 'gemini') {
     const text = retry
       ? `Commande : ${brief}\n\nTon code précédent a échoué avec l'erreur :\n${retry.error}\n\nCode :\n\`\`\`js\n${retry.code}\n\`\`\`\nCorrige-le et renvoie le code complet.`
       : `Commande : ${brief}`;
-    const r = await require('./gemini').generate({ system: SYSTEM, contents: [{ role: 'user', parts: [{ text }] }], timeout: 30000, thinking: 'low', maxTokens: 8000 });
+    const r = await require('./gemini').generate({ system: SYSTEM, contents: [{ role: 'user', parts: [{ text }] }], timeout: detail ? 60000 : 30000, thinking: 'low', maxTokens: detail ? 16000 : 8000 });
     return extract(r.text);
   }
   const bin = await locate();

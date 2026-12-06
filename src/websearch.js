@@ -46,22 +46,27 @@ async function weatherData(place) {
   const g = await (await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=${encodeURIComponent(place)}`)).json();
   const p = g.results?.[0]; if (!p) return null;
   const w = await (await get(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&timezone=auto&forecast_days=7`
-    + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max')).json();
+    + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&hourly=temperature_2m,weather_code,wind_speed_10m,precipitation_probability')).json();
   const c = w.current, d = w.daily;
-  const days = d.time.map((t, i) => `${t} : ${WMO[d.weather_code[i]] || '?'}, ${Math.round(d.temperature_2m_min[i])} à ${Math.round(d.temperature_2m_max[i])} °C, pluie ${d.precipitation_probability_max[i] ?? '?'} %`).join('\n');
-  return `Météo ${p.name} (${p.country}), source Open-Meteo, maintenant (${c.time}) : ${WMO[c.weather_code] || '?'}, ${Math.round(c.temperature_2m)} °C (ressenti ${Math.round(c.apparent_temperature)} °C), vent ${Math.round(c.wind_speed_10m)} km/h.\nPrévisions :\n${days}`;
+  const days = d.time.map((t, i) => `${t} : ${WMO[d.weather_code[i]] || '?'}, ${Math.round(d.temperature_2m_min[i])} à ${Math.round(d.temperature_2m_max[i])} °C, pluie ${d.precipitation_probability_max[i] ?? '?'} %, vent max ${Math.round(d.wind_speed_10m_max?.[i] ?? 0)} km/h`).join('\n');
+  // aujourd'hui et demain, par moments de la journée (heure locale du lieu)
+  const h = w.hourly, MOM = { 6: 'tôt le matin', 9: 'matin', 12: 'midi', 15: 'après-midi', 18: 'fin d’après-midi', 21: 'soir' };
+  const hours = (h?.time || []).map((t, i) => ({ t, i })).filter(({ t }) => t.slice(0, 10) <= d.time[1] && MOM[+t.slice(11, 13)])
+    .map(({ t, i }) => `${t.slice(0, 10)} ${MOM[+t.slice(11, 13)]} (${t.slice(11, 16)}) : ${WMO[h.weather_code[i]] || '?'}, ${Math.round(h.temperature_2m[i])} °C, vent ${Math.round(h.wind_speed_10m[i])} km/h, pluie ${h.precipitation_probability[i] ?? '?'} %`).join('\n');
+  return `Météo ${p.name} (${p.country}), source Open-Meteo, maintenant (${c.time}, heure locale) : ${WMO[c.weather_code] || '?'}, ${Math.round(c.temperature_2m)} °C (ressenti ${Math.round(c.apparent_temperature)} °C), vent ${Math.round(c.wind_speed_10m)} km/h.\nHeure par heure :\n${hours}\nPrévisions par jour :\n${days}`;
 }
 
-const SYSTEM = `Tu es Lumen, assistant vocal français. On te donne une question et des extraits de recherche web récents. Réponds À VOIX HAUTE :
+const SYSTEM = `Tu es Lumen, assistant vocal français. On te donne une question et des données récentes (extraits de recherche web, ou relevés météo). Réponds À VOIX HAUTE :
 - 1 à 3 phrases courtes, français parlé, sans markdown, listes, URL ni code. Nombres écrits simplement.
-- Uniquement d'après les extraits ; si l'info n'y est pas ou est incertaine, dis-le franchement en une phrase.
+- Uniquement d'après ces données ; réponds directement avec les chiffres utiles au moment demandé (matin, soir, demain…). Si l'info n'y est vraiment pas, dis-le en une phrase.
+- Ne parle jamais « des extraits » ni « des données » : réponds comme quelqu'un qui sait.
 - Tu peux citer la source par son nom de site (« d'après Le Monde »), jamais d'URL.`;
 
 // → { reply, sources: [url], label }
 async function answer(question, { place } = {}) {
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   let context = '', sources = [];
-  const meteo = /(m[ée]t[ée]o|quel temps|temps qu.il fait|temps fait|temp[ée]rature|pleuvoir|pleut|pluie|neige|neiger|fait.il (froid|chaud))/i.test(question);
+  const meteo = /(m[ée]t[ée]o|quel temps|\bvents?\b|venteux|rafales?|orages?|ensoleill|soleil (aujourd|demain|ce)|temps qu.il fait|temps fait|temp[ée]rature|pleuvoir|pleut|pluie|neige|neiger|fait.il (froid|chaud))/i.test(question);
   if (meteo) {
     // lieu : « à Lyon », « sur Marseille »… (pas de \b : il ne reconnaît pas « à » en JavaScript)
     const where = place || (/(?:^|\s)(?:à|a|au|en|sur|pour|vers)\s+([A-ZÀ-Ý][A-Za-zÀ-ÿ'-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'-]+)*)/.exec(question) || [])[1]

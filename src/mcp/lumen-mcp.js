@@ -55,8 +55,12 @@ Garde scene pour les scènes très simples et immédiates (titre, étapes, compt
 
 brief : décris précisément le visuel attendu, en français : le sujet, ce qui bouge et comment, les éléments et leurs étiquettes courtes, la mise en page, le titre (et éventuellement un sur-titre). Plus c'est précis, meilleur est le dessin.
 Pendant la fabrication, parle du sujet en général ; ne décris pas le détail du dessin avant qu'il apparaisse.`,
-  inputSchema: { brief: z.string().min(10).describe('Description précise du visuel à dessiner') },
-}, ({ brief }) => ui('draw', { brief }));
+  inputSchema: {
+    brief: z.string().min(10).describe('Description précise du visuel à dessiner'),
+    detail: z.boolean().optional().describe('true pour une version riche et détaillée (plus lente)'),
+    modele: z.enum(['gemini', 'haiku', 'sonnet', 'opus']).optional().describe("seulement si l'utilisateur nomme un modèle pour le dessin (« fais-le avec Opus » → opus). N'utilise JAMAIS de sous-agent pour un dessin : passe ce paramètre."),
+  },
+}, ({ brief, detail, modele }) => ui('draw', { brief, detail, model: modele }));
 
 server.registerTool('view', {
   title: "Zoomer / déplacer la vue de l'animation",
