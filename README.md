@@ -20,7 +20,7 @@ You talk, Lumen listens (local Whisper), thinks and works with Claude Code (file
 | | |
 |---|---|
 | OS | **Windows 10/11** (desktop control and DirectML are Windows-only) |
-| Node.js | **20 or newer** |
+| Node.js | **20 or newer** (only to run from source; the installer includes everything) |
 | Claude Code | CLI installed and logged in (`claude`), with a Claude Pro/Max plan or API access |
 | Microphone | any |
 | GPU | optional: a DirectX 12 GPU speeds up Whisper (otherwise CPU, slower) |
@@ -30,6 +30,19 @@ You talk, Lumen listens (local Whisper), thinks and works with Claude Code (file
 
 ## Install
 
+### Easiest: the installer
+
+1. Install [Claude Code](https://claude.com/claude-code) and log in once (`claude` in a terminal).
+2. Download **`Lumen Setup x.y.z.exe`** from the [Releases](../../releases) page and run it. It installs for the current user (no admin rights), with a desktop and Start-menu shortcut.
+   The installer is not code-signed yet: Windows SmartScreen may show "Windows protected your PC" → **More info → Run anyway**.
+3. Optional: open the **LUMEN** menu → **Clé Gemini** and paste a free [Google AI Studio](https://aistudio.google.com) key. Gemini then answers simple questions, web searches and drawings for free, so Claude is only used for real work.
+
+Lumen **updates itself**: new versions are downloaded in the background from the Releases page and installed when you quit (or right away with the "Mise à jour prête" button).
+
+Your data (settings, Gemini key, creations, Whisper model) lives in `%APPDATA%Lumen` and is kept across updates.
+
+### From source
+
 ```bash
 git clone <this repo>
 cd lumen
@@ -37,9 +50,18 @@ npm install
 npm start          # or double-click Lumen.bat
 ```
 
-First launch downloads the Whisper model into `models/` (may take a few minutes).
+From source, data stays in the project folder: the Whisper model goes to `models/` on first launch (may take a few minutes), the optional Gemini key to `.secrets.json` (copy `.secrets.example.json`, or use the menu). These files are git-ignored.
 
-Optional Gemini front desk: copy `.secrets.example.json` to `.secrets.json` and put your key in it (or set `GEMINI_API_KEY`). This file is git-ignored.
+### Publishing a new version (maintainers)
+
+```bash
+npm version patch                 # 2.0.0 → 2.0.1 (commit + tag)
+set GH_TOKEN=<GitHub token with "repo" scope>
+npm run release                   # builds dist/Lumen Setup x.y.z.exe and publishes it with latest.yml to GitHub Releases
+git push --follow-tags
+```
+
+`npm run dist` builds the installer locally without publishing. Auto-update reads the GitHub Releases of this repository, so the repository (or at least its releases) must be public for other people to receive updates.
 
 ## Usage
 

@@ -24,3 +24,6 @@ src.bak-*/
 .DS_Store
 Thumbs.db
 *.log
+
+# Installateurs construits
+dist/

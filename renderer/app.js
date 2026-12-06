@@ -863,3 +863,15 @@ setInterval(() => { const st = state(), l = st === 'speaking' ? Math.min(1, spea
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
   $('upRefresh').onclick = async () => { $('upNote').textContent = 'Lecture en cours…'; snap = await J.usageRefresh(); paint(); };
 })();
+
+// =====================================================================
+// Clé Gemini (facultative) et mises à jour
+// =====================================================================
+(() => {
+  const k = $('geminiKey'); if (!k) return;
+  J.geminiKey().then((s) => { k.placeholder = s.set ? 'enregistrée ✓ (remplacer…)' : 'facultatif — aistudio.google.com'; });
+  k.addEventListener('change', async () => { const s = await J.geminiKey(k.value.trim()); k.value = ''; k.placeholder = s.set ? 'enregistrée ✓ (remplacer…)' : 'facultatif — aistudio.google.com'; });
+  const u = $('updateBtn');
+  J.onUpdate((s) => { if (s.phase === 'ready') { u.hidden = false; u.textContent = `Mise à jour ${s.version} prête · redémarrer`; } });
+  u.onclick = () => J.installUpdate();
+})();

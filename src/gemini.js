@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SECRETS = path.join(__dirname, '..', '.secrets.json');
+const SECRETS = path.join((process.env.LUMEN_DATA || path.join(__dirname, '..')), '.secrets.json'); // données de l'utilisateur (LUMEN_DATA : %APPDATA%/Lumen une fois installé)
 function apiKey() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
   try { return JSON.parse(fs.readFileSync(SECRETS, 'utf8')).geminiApiKey || null; } catch { return null; }

@@ -14,7 +14,7 @@ async function load(onStatus = () => {}) {
   if (pipePromise) return pipePromise;
   pipePromise = (async () => {
     const { pipeline, env } = await import('@huggingface/transformers');
-    env.cacheDir = path.join(__dirname, '..', 'models');
+    env.cacheDir = path.join((process.env.LUMEN_DATA || path.join(__dirname, '..')), 'models');
     let lastErr;
     for (const [name, opts] of MODELS) {
       try {

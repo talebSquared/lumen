@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
 
-const FILE = path.join(__dirname, '..', 'usage.json');
+const FILE = path.join((process.env.LUMEN_DATA || path.join(__dirname, '..')), 'usage.json');
 const bus = new EventEmitter();
 
 let saved = {};

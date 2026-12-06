@@ -5,12 +5,14 @@
   "description": "Lumen — voice desktop assistant powered by Claude Code (Electron, local Whisper, MCP)",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "release": "electron-builder --win --x64 --publish always"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "electron": "^45.6.1",
+    "electron-updater": "^6.8.11",
     "msedge-tts": "^2.1.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
@@ -21,5 +23,71 @@
   },
   "os": [
     "win32"
-  ]
+  ],
+  "devDependencies": {
+    "electron-builder": "^26.18.0",
+    "electron": "^45.6.1"
+  },
+  "author": "talebSquared",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/talebSquared/lumen.git"
+  },
+  "build": {
+    "appId": "io.github.talebsquared.lumen",
+    "productName": "Lumen",
+    "copyright": "MIT",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": false,
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!backup-*/**",
+      "!src.bak-*/**",
+      "!**/*.bak*",
+      "!workspace/**",
+      "!models/**",
+      "!graphes/**",
+      "!errors/**",
+      "!test-tmp/**",
+      "!config.json",
+      "!usage.json",
+      "!.secrets.json",
+      "!.env",
+      "!MEMOIRE.md",
+      "!**/*.log",
+      "!.git/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/lumen-eclipse.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lumen",
+      "installerIcon": "assets/lumen-eclipse.ico",
+      "uninstallerIcon": "assets/lumen-eclipse.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "talebSquared",
+        "repo": "lumen",
+        "releaseType": "release"
+      }
+    ]
+  }
 }

@@ -59,6 +59,7 @@
         <option value="haiku">Haiku · rapide</option>
       </select></label>
       <label class="menu-field">Voix <select id="voiceSelect"></select></label>
+      <label class="menu-field" title="Facultatif : Gemini (gratuit sur aistudio.google.com) répond aux questions simples et fait les recherches web sans consommer vos crédits Claude">Clé Gemini <input id="geminiKey" type="password" placeholder="facultatif — aistudio.google.com" autocomplete="off" spellcheck="false"></label>
       <div class="menu-buttons">
         <button class="ghost" id="hfBtn">Mains libres</button>
         <button class="ghost" id="muteBtn">Son</button>
@@ -91,6 +92,9 @@
 
   <!-- bouton « Voir le résultat » : flottant, au-dessus de la bande de déplacement (cliquable en entier) -->
   <button class="result-toggle" id="resultToggle" hidden>Voir le résultat</button>
+
+  <!-- mise à jour téléchargée : redémarrer pour l'installer -->
+  <button class="update-chip" id="updateBtn" hidden>Mise à jour prête · redémarrer</button>
 
   <!-- étapes du travail : flottent sous LUMEN, seulement quand il y en a -->
   <ol class="plan float-plan" id="plan"></ol>

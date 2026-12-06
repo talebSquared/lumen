@@ -26,4 +26,7 @@ contextBridge.exposeInMainWorld('lumen', {
   onUsage: on('usage'),
   caption: (t) => ipcRenderer.send('caption', t),
   orbLevel: (l) => ipcRenderer.send('orb-level', l),
+  geminiKey: (key) => ipcRenderer.invoke('gemini-key', key), // undefined → état ; chaîne → enregistre (vide = retire)
+  onUpdate: on('update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
 });

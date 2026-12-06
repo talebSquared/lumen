@@ -1,5 +1,8 @@
 // Lumen — processus principal Electron.
 const { app, BrowserWindow, ipcMain, globalShortcut, shell, session } = require('electron');
+// Données de l'utilisateur (réglages, clé, créations, modèle Whisper…) : dans le dossier du projet en développement,
+// dans %APPDATA%Lumen une fois installé (le dossier du programme est remplacé à chaque mise à jour).
+if (!process.env.LUMEN_DATA) process.env.LUMEN_DATA = app.isPackaged ? app.getPath('userData') : __dirname;
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -24,14 +27,15 @@ const sessKey = (id) => (fullBrain() ? id + ':complet' : id); // une session par
 
 app.setName('Lumen'); // nom affiché par Windows (fenêtres, notifications)
 const ROOT = __dirname;
-const WORKSPACE = path.join(ROOT, 'workspace');
+const DATA = process.env.LUMEN_DATA;
+const WORKSPACE = path.join(DATA, 'workspace');
 const os = require('os');
 const FULL_NOTE = `
 
 CERVEAU COMPLET : tu es le Claude Code de l'utilisateur, le même que dans ses sessions de terminal (sa mémoire, son CLAUDE.md, ses compétences, ses connecteurs, tous tes outils). Lumen n'est que ton interface vocale. Tu travailles depuis son dossier personnel (${os.homedir()}) et tu peux agir sur tous ses projets. Lis ta mémoire quand elle est utile et mets-la à jour comme d'habitude.
 Ce qui reste valable : tout ton texte est dit à voix haute, donc les règles de parole ci-dessus s'appliquent (court, parlé, sans markdown). TOUJOURS EN FRANÇAIS. Les courtes nouvelles d'avancement que tu donnes d'habitude entre deux outils, tu ne les écris PAS ici : elles seraient lues à voix haute (le Fil montre déjà chaque action). Une phrase au début, le bilan à la fin, rien entre les deux. Les pages, jeux et visualisations faits POUR ÊTRE MONTRÉS vont dans ${WORKSPACE} (preview prend un chemin relatif à ce dossier) ; le travail sur un projet existant se fait dans le projet lui-même.
 Les compétences qui demandent de longues procédures écrites (brainstorming, plans détaillés) ne s'imposent pas pour une demande parlée simple : agis directement, et ne lance une procédure longue que pour un vrai chantier.`;
-const CONFIG_FILE = path.join(ROOT, 'config.json');
+const CONFIG_FILE = path.join(DATA, 'config.json');
 const TOKEN = crypto.randomBytes(16).toString('hex');
 fs.mkdirSync(WORKSPACE, { recursive: true });
 
@@ -226,7 +230,7 @@ async function getSession() {
     mcp: {
       command: process.execPath,
       args: [path.join(ROOT, 'src', 'mcp', 'lumen-mcp.js')],
-      env: { ELECTRON_RUN_AS_NODE: '1', LUMEN_BRIDGE: `http://127.0.0.1:${PORT}`, LUMEN_TOKEN: TOKEN },
+      env: { ELECTRON_RUN_AS_NODE: '1', LUMEN_DATA: DATA, LUMEN_BRIDGE: `http://127.0.0.1:${PORT}`, LUMEN_TOKEN: TOKEN },
     },
     onEvent: (ev) => {
       if (ev.type === 'tool') {
@@ -470,6 +474,28 @@ ipcMain.handle('tts', async (_e, text) => {
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('open-external', (_e, url) => shell.openExternal(url));
+// Clé Gemini (facultative), saisie dans le menu : enregistrée dans les données de l'utilisateur, jamais dans le programme
+ipcMain.handle('gemini-key', (_e, key) => {
+  const file = path.join(DATA, '.secrets.json');
+  let sec = {}; try { sec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+  if (typeof key === 'string') { if (key.trim()) sec.geminiApiKey = key.trim(); else delete sec.geminiApiKey; fs.writeFileSync(file, JSON.stringify(sec, null, 2)); }
+  return { set: !!(sec.geminiApiKey || process.env.GEMINI_API_KEY) };
+});
+
+// ---------------- mises à jour (version installée seulement) ----------------
+// electron-updater lit les « Releases » GitHub du dépôt (latest.yml) : téléchargement en arrière-plan,
+// installation à la fermeture, ou tout de suite avec le bouton « Mise à jour prête · redémarrer ».
+let updater = null, updateReady = null;
+function initUpdates() {
+  if (!app.isPackaged) return;
+  try { updater = require('electron-updater').autoUpdater; } catch { return; }
+  updater.autoDownload = true; updater.autoInstallOnAppQuit = true;
+  updater.on('update-downloaded', (i) => { updateReady = i.version; send('update', { phase: 'ready', version: i.version }); });
+  updater.on('error', (e) => console.log('[mise à jour]', e.message));
+  const check = () => updater.checkForUpdates().catch(() => {});
+  setTimeout(check, 8000); setInterval(check, 6 * 3600 * 1000);
+}
+ipcMain.handle('install-update', () => { if (updater && updateReady) updater.quitAndInstall(false, true); });
 ipcMain.handle('open-folder', () => shell.openPath(WORKSPACE));
 
 // ---------------- fenêtre ----------------
@@ -570,6 +596,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'microphone', 'clipboard-sanitized-write'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'microphone'].includes(perm));
   createWindow();
+  initUpdates();
   globalShortcut.register('Control+Shift+Space', () => { send('mic-toggle'); });
   // préchauffe Whisper en arrière-plan
   stt.load((s) => send('stt-status', s)).catch((e) => send('stt-status', { phase: 'error', message: e.message }));

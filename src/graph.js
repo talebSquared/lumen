@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const STORE = process.env.LUMEN_GRAPH_DIR || path.join(__dirname, '..', 'graphes');
+const STORE = process.env.LUMEN_GRAPH_DIR || path.join((process.env.LUMEN_DATA || path.join(__dirname, '..')), 'graphes');
 const SKIP = /^(\..*|node_modules|dist|build|out|target|venv|__pycache__|models|vendor|coverage|errors|test-tmp|graphes|backup.*|.*\.bak.*)$/i;
 const CODE = /\.(js|mjs|cjs|jsx|ts|tsx|py|java|cls|trigger|cs|go|rs|rb|php|c|h|cpp|html|css|md|xml)$/i;
 const MAX_FILES = 1500, MAX_SIZE = 300000;

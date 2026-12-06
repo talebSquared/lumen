@@ -300,3 +300,8 @@ body.has-side .stage { --l: calc(min(380px, 34vw) + 40px); }
 .cost-empty { font-size: 12px; color: var(--muted); }
 .up-row:has(#costFree) { flex-direction: column; gap: 2px; }
 #costFree { font-weight: 500; }
+
+/* champ de la clé Gemini et pastille de mise à jour */
+.menu-field input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12.5px; background: #fff; color: var(--ink); }
+.update-chip { position: fixed; top: 9px; left: 50%; transform: translateX(-50%); z-index: 32; -webkit-app-region: no-drag; border: 0; border-radius: 999px;
+  padding: 8px 16px; background: var(--accent, #2f6bff); color: #fff; font: inherit; font-size: 13px; cursor: pointer; box-shadow: var(--shadow); }
