@@ -1,120 +1,139 @@
 # Lumen
 
-**A voice assistant for your desktop, powered by Claude Code.**
-You talk, Lumen listens (local Whisper), thinks and works with Claude Code (files, code, projects, web, your screen), answers out loud, and shows what it creates in real time: live code, animated scenes, 3D, previews.
+**Un assistant vocal pour votre ordinateur, dont le cerveau est Claude Code.**
+Vous parlez, Lumen vous écoute (Whisper en local), réfléchit et travaille avec Claude Code (fichiers, code, projets, web, votre écran), vous répond à voix haute et montre ce qu'il fabrique en direct : code qui s'écrit, scènes animées, 3D, aperçus.
 
-> 🇫🇷 Lumen est un assistant vocal de bureau (Electron) dont le cerveau est Claude Code. Il est conçu en français ; voir la section « En français » plus bas.
+> 🇬🇧 Lumen is a French-first voice desktop assistant (Electron) whose brain is Claude Code. Windows only. Install it from the Releases page or run it from source (see below).
 
-## Features
+## Fonctionnalités
 
-- **Voice in, voice out**: local speech recognition (Whisper large-v3-turbo on GPU via DirectML, CPU fallback) and Microsoft neural voices with word-synced subtitles.
-- **Hands-free mode**: always-on mic with voice activity detection; you can interrupt Lumen at any time, it never cuts you off.
-- **Claude Code as the brain**: a persistent Claude Code session (your memory, CLAUDE.md, skills and connectors), or a lightweight low-cost mode.
-- **Live display**: an animation kit (titles, flows, counters, charts, timelines, 3D with three.js) driven by the model through an MCP server; a parallel "drawer" agent builds rich visuals while Lumen keeps talking.
-- **Desktop control** (Windows): screenshots, mouse, keyboard, with a floating orb that flies to where it acts. Instant reflexes for music, media keys and opening apps.
-- **Optional front desk**: Gemini Flash-Lite answers small talk instantly and only hands real work to Claude.
-- **Pluggable engines**: Claude Code today, OpenAI Codex CLI supported, any MCP client can drive the display.
+- **Voix en entrée et en sortie** : reconnaissance vocale locale (Whisper large-v3-turbo sur la carte graphique via DirectML, ou sur le processeur) et voix neuronales Microsoft, avec sous-titres synchronisés mot à mot.
+- **Mains libres** : micro toujours ouvert avec détection de la parole ; vous pouvez couper Lumen à tout moment (« top », « stop »), lui ne vous coupe jamais.
+- **Claude Code comme cerveau** : une session Claude Code persistante (votre mémoire, votre CLAUDE.md, vos compétences et connecteurs), ou un mode léger plus économe.
+- **Affichage en direct** : un kit d'animation (titres, étapes, compteurs, courbes, frises, 3D avec three.js) piloté par le modèle via un serveur MCP ; un « dessinateur » fabrique les visuels riches pendant que Lumen parle.
+- **Contrôle de l'ordinateur** (Windows) : captures d'écran, souris, clavier, avec un orbe flottant qui vole là où il agit. Dès que vous touchez la souris ou le clavier, il vous rend la main.
+- **Réflexes instantanés et gratuits** : musique (YouTube), touches multimédia, volume, ouverture d'applications et de sites, sans appeler Claude.
+- **Standardiste Gemini (facultatif)** : Gemini Flash-Lite répond tout de suite à la discussion et aux questions de compréhension, fait les recherches web et les dessins gratuitement ; Claude n'est appelé que pour agir.
+- **Recherche web gratuite** : DuckDuckGo et Open-Meteo (météo), résumés par Gemini, avec leur source.
+- **Maîtrise des crédits** : détail du coût de chaque message (relecture du cache, nouveau contenu, réécritures et leur cause, réponse, sous-agents) et garde-fou qui arrête Claude si une demande ou une conversation coûte trop cher.
+- **Moteurs interchangeables** : Claude Code aujourd'hui, OpenAI Codex CLI pris en charge ; tout client MCP peut piloter l'affichage.
 
-## Requirements
+## Prérequis
 
 | | |
 |---|---|
-| OS | **Windows 10/11** (desktop control and DirectML are Windows-only) |
-| Node.js | **20 or newer** (only to run from source; the installer includes everything) |
-| Claude Code | CLI installed and logged in (`claude`), with a Claude Pro/Max plan or API access |
-| Microphone | any |
-| GPU | optional: a DirectX 12 GPU speeds up Whisper (otherwise CPU, slower) |
-| Disk | ~2 GB (the Whisper model is downloaded on first launch) |
-| Internet | required for the voices (Edge online TTS) and for Claude |
-| Optional | Google AI Studio key (Gemini front desk), OpenAI Codex CLI |
+| Système | **Windows 10 ou 11** (le contrôle de l'ordinateur et DirectML n'existent que sous Windows) |
+| Claude Code | installé et connecté (`claude`), avec un abonnement Claude Pro/Max ou un accès API |
+| Micro | n'importe lequel |
+| Carte graphique | facultative : une carte DirectX 12 accélère Whisper (sinon processeur, plus lent) |
+| Disque | ~2 Go (le modèle Whisper se télécharge au premier lancement) |
+| Internet | nécessaire pour les voix (synthèse Edge en ligne) et pour Claude |
+| Node.js | **20 ou plus**, seulement pour lancer depuis le code source (l'installateur contient tout) |
+| Facultatif | clé Google AI Studio (standardiste Gemini), OpenAI Codex CLI |
 
-## Install
+## Installation
 
-### Easiest: the installer
+### Le plus simple : l'installateur
 
-1. Install [Claude Code](https://claude.com/claude-code) and log in once (`claude` in a terminal).
-2. Download **`Lumen Setup x.y.z.exe`** from the [Releases](../../releases) page and run it. It installs for the current user (no admin rights), with a desktop and Start-menu shortcut.
-   The installer is not code-signed yet: Windows SmartScreen may show "Windows protected your PC" → **More info → Run anyway**.
-3. Optional: open the **LUMEN** menu → **Clé Gemini** and paste a free [Google AI Studio](https://aistudio.google.com) key. Gemini then answers simple questions, web searches and drawings for free, so Claude is only used for real work.
+1. Installez [Claude Code](https://claude.com/claude-code) et connectez-vous une fois (`claude` dans un terminal).
+2. Téléchargez **`Lumen Setup x.y.z.exe`** depuis la page [Releases](../../releases) et lancez-le. Il s'installe pour l'utilisateur courant (sans droits administrateur), avec un raccourci sur le bureau et dans le menu Démarrer.
+   L'installateur n'est pas encore signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → **Informations complémentaires → Exécuter quand même**.
+3. Facultatif : ouvrez le menu **LUMEN** → **Clé Gemini** et collez une clé gratuite [Google AI Studio](https://aistudio.google.com). Gemini répond alors gratuitement aux questions simples, aux recherches web et aux dessins ; Claude ne sert plus que pour le vrai travail.
 
-Lumen **updates itself**: new versions are downloaded in the background from the Releases page and installed when you quit (or right away with the "Mise à jour prête" button).
+Lumen **se met à jour tout seul** : les nouvelles versions sont téléchargées en arrière-plan depuis la page Releases et installées à la fermeture (ou tout de suite avec la pastille « Mise à jour prête · redémarrer »).
 
-Your data (settings, Gemini key, creations, Whisper model) lives in `%APPDATA%Lumen` and is kept across updates.
+Vos données (réglages, clé Gemini, créations, modèle Whisper) sont dans `%APPDATA%\Lumen` et sont conservées d'une mise à jour à l'autre.
 
-### From source
+### Depuis le code source
 
 ```bash
-git clone <this repo>
+git clone <ce dépôt>
 cd lumen
 npm install
-npm start          # or double-click Lumen.bat
+npm start          # ou double-clic sur Lumen.bat
 ```
 
-From source, data stays in the project folder: the Whisper model goes to `models/` on first launch (may take a few minutes), the optional Gemini key to `.secrets.json` (copy `.secrets.example.json`, or use the menu). These files are git-ignored.
+Depuis le code source, les données restent dans le dossier du projet : le modèle Whisper va dans `models/` au premier lancement (quelques minutes), la clé Gemini facultative dans `.secrets.json` (copiez `.secrets.example.json`, ou passez par le menu). Ces fichiers sont ignorés par git.
 
-### Publishing a new version (maintainers)
+### Publier une nouvelle version (mainteneurs)
 
 ```bash
 npm version patch                 # 2.0.0 → 2.0.1 (commit + tag)
-set GH_TOKEN=<GitHub token with "repo" scope>
-npm run release                   # builds dist/Lumen Setup x.y.z.exe and publishes it with latest.yml to GitHub Releases
+set GH_TOKEN=<jeton GitHub avec le droit « repo »>
+npm run release                   # construit dist/Lumen Setup x.y.z.exe et le publie avec latest.yml dans les Releases GitHub
 git push --follow-tags
 ```
 
-`npm run dist` builds the installer locally without publishing. Auto-update reads the GitHub Releases of this repository, so the repository (or at least its releases) must be public for other people to receive updates.
+`npm run dist` construit l'installateur en local sans rien publier. La mise à jour automatique lit les Releases GitHub de ce dépôt : le dépôt (ou au moins ses Releases) doit être public pour que les autres reçoivent les mises à jour.
 
-## Usage
+## Utilisation
 
-- **Space** (window focused) or **Ctrl+Shift+Space** (anywhere): open the mic, same key to send. **Esc** interrupts.
-- Hands-free mode can be toggled in the interface.
-- Say "passe en Opus" / "passe en Sonnet" to switch model, "cerveau léger" / "cerveau complet" to switch brain.
-- What Lumen builds for you lands in `workspace/`.
+- **Espace** (fenêtre active) ou **Ctrl+Maj+Espace** (partout) : ouvre le micro, même touche pour envoyer. **Échap** interrompt.
+- Le mode mains libres s'active dans l'interface.
+- Le menu **LUMEN** (en haut à gauche) regroupe l'état, les réglages (moteur, cerveau, modèle, voix, clé Gemini), la consommation et le détail des coûts.
+- À la voix :
+  - « passe en Opus » : le travail en cours est confié à un sous-agent Opus (la conversation garde son modèle, donc son cache) ; « passe en Sonnet » / « passe en Haiku » change le modèle ;
+  - « passe en mode léger » / « repasse en cerveau complet » change de cerveau ;
+  - « désactive Gemini » / « réactive Gemini » coupe ou rallume le standardiste ;
+  - « continue » relance un travail arrêté par le garde-fou, « débloque » lève le plafond de la conversation.
+- Ce que Lumen fabrique pour vous arrive dans `workspace/`.
+
+## Économie de crédits
+
+Chaque message envoyé à Claude lui fait relire toute la conversation. Lumen limite donc ce qui part chez Claude et ce qui l'oblige à tout réécrire :
+
+- les réflexes et le standardiste Gemini traitent gratuitement tout ce qui n'exige pas d'agir ;
+- le modèle de la conversation ne change jamais à la voix (Opus passe par un sous-agent), une conversation n'est reprise que si son cache est encore chaud (moins de 55 min), et le résumé automatique se déclenche à 100 000 jetons ;
+- le garde-fou (réglable dans `config.json`, clé `budget`) arrête Claude si une demande dépasse 4 % de la fenêtre de 5 heures ou 30 actions, et ne l'appelle plus si la conversation dépasse 20 % ou la fenêtre 85 % ;
+- après chaque message, une ligne indique son coût et sa répartition ; le menu donne le détail pour toute la conversation.
 
 ## Architecture
 
 ```
-Mic ─► local Whisper (src/stt.js) ─► text ─► front desk (src/front.js, optional Gemini)
+Micro ─► Whisper local (src/stt.js) ─► texte ─► réflexes (src/reflex.js, src/quick.js)
                                                    │
                                                    ▼
-                        engine connector (src/engines/: claude.js, codex.js)
-                                                   │  each engine gets the "lumen" MCP server
+                     standardiste (src/front.js, Gemini facultatif) ─► recherche web (src/websearch.js)
+                                                   │
+                                                   ▼
+                        connecteur de moteurs (src/engines/ : claude.js, codex.js)
+                                                   │  chaque moteur reçoit le serveur MCP « lumen »
                                                    ▼
         src/mcp/lumen-mcp.js — scene · draw · view · plan · step · preview · clear
-                                ecran · cliquer · taper · touches · musique · ouvrir · media
-                                carte · noter (local project knowledge graph)
-                                                   │ local HTTP (token)
+                                ecran · cliquer · taper · touches · defiler · glisser
+                                musique · ouvrir · media · recherche_web · gemini
+                                carte · noter (graphe de connaissances local des projets)
+                                                   │ HTTP local (jeton)
                                                    ▼
-            Interface (renderer/): orb, live workshop, animation kit (renderer/stage/)
+            Interface (renderer/) : orbe, atelier en direct, kit d'animation (renderer/stage/)
                                                    ▲
-                      Microsoft neural voice + word timings (src/tts.js)
+                      voix neuronale Microsoft + minutage des mots (src/tts.js)
 ```
 
-### Add an engine
+Suivi de consommation : `src/usage.js`. Garde-fou et détail des coûts : `main.js`.
 
-Create `src/engines/myengine.js` following the interface described at the top of `src/engines/index.js` (createSession → send / interrupt / close, normalized events), then register it there.
+### Ajouter un moteur
 
-### Animation kit
+Créez `src/engines/monmoteur.js` en suivant l'interface décrite en tête de `src/engines/index.js` (createSession → send / interrupt / close, événements normalisés), puis enregistrez-le dans ce fichier.
 
-`renderer/stage/kit.js` exposes modular blocks. The model composes a scene with the `scene` MCP tool:
+### Kit d'animation
+
+`renderer/stage/kit.js` fournit des blocs modulaires. Le modèle compose une scène avec l'outil MCP `scene` :
 
 ```js
 J.scene({ layout: 'split' }, [
-  J.title('Your site is taking shape', { kicker: 'Step 2' }),
-  J.flow(['Mockup', 'HTML', 'Style'], { active: 2, at: 0.6 }),
-  J.counter(3, { suffix: ' files', at: 1.2 }),
+  J.title('Ton site prend forme', { kicker: 'Étape 2' }),
+  J.flow(['Maquette', 'HTML', 'Style'], { active: 2, at: 0.6 }),
+  J.counter(3, { suffix: ' fichiers', at: 1.2 }),
 ]);
 ```
 
-Add a block with `J.module('name', (el, arg, opts, J) => { … })` in kit.js and document it in `src/scene-doc.js`.
+Ajoutez un bloc avec `J.module('nom', (el, arg, opts, J) => { … })` dans kit.js et documentez-le dans `src/scene-doc.js`.
 
-## Safety
+## Sécurité
 
-Lumen can control your computer. Built-in guardrails make it ask out loud before sending, publishing, buying, paying, deleting, installing or touching security settings, and it never types passwords. Review `src/prompt.js` and adapt them to your needs. Use at your own risk.
+Lumen peut contrôler votre ordinateur. Des garde-fous intégrés l'obligent à demander à voix haute avant d'envoyer, publier, acheter, payer, supprimer, installer, désinstaller ou toucher aux réglages de sécurité, et il ne tape jamais de mot de passe ni de code bancaire. Relisez `src/prompt.js` et adaptez-les à vos besoins. Utilisation à vos risques.
 
-## En français
-
-Lumen est pensé en français (voix, consignes, réflexes). Lancer : `npm install` puis `npm start` (ou double-clic sur `Lumen.bat`). Il faut Windows, Node 20+, et Claude Code installé et connecté. Le modèle Whisper se télécharge au premier lancement.
-
-## License
+## Licence
 
 [MIT](LICENSE)
