@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src http://127.0.0.1:* 'unsafe-eval' 'unsafe-inline'; style-src http://127.0.0.1:* 'unsafe-inline'; img-src * data: blob:; font-src http://127.0.0.1:* data:; media-src * data: blob:">
+<link rel="stylesheet" href="kit.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three-addons/" } }</script>
+</head>
+<body>
+  <div class="layer" id="sceneLayer"></div>
+  <div class="layer" id="workLayer">
+    <div class="work">
+      <div class="head"><span class="dot" id="wDot"></span><span class="what" id="wWhat"></span><span class="where" id="wWhere"></span></div>
+      <div class="side">
+        <div class="lab">Fichiers</div>
+        <div id="wTree"></div>
+        <div class="stats" id="wStats"></div>
+      </div>
+      <div class="main" id="wMain"></div>
+      <div class="log" id="wLog"></div>
+    </div>
+  </div>
+<script src="kit.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>

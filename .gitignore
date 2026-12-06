@@ -1,0 +1,26 @@
+# Dépendances et modèles (téléchargés automatiquement)
+node_modules/
+models/
+
+# Données locales de l'utilisateur
+workspace/
+graphes/
+errors/
+test-tmp/
+config.json
+usage.json
+.secrets.json
+.env
+MEMOIRE.md
+
+# Sauvegardes
+backup-*/
+src.bak-*/
+*.bak.js
+*.bak-*
+*.v3.bak.js
+
+# Système
+.DS_Store
+Thumbs.db
+*.log

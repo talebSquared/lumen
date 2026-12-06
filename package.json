@@ -1,0 +1,25 @@
+{
+  "name": "lumen",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Lumen — voice desktop assistant powered by Claude Code (Electron, local Whisper, MCP)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "electron": "^45.6.1",
+    "msedge-tts": "^2.1.1",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32"
+  ]
+}

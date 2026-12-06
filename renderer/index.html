@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:* https:; media-src 'self' blob: data:; frame-src 'self' file: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:">
+<title>Lumen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="idle">
+  <!-- Plein écran : l'affichage occupe toute la fenêtre, tout le reste flotte par-dessus. -->
+  <div class="drag-strip"></div><!-- bande invisible en haut pour déplacer la fenêtre -->
+
+  <section class="display" id="display">
+    <iframe id="stage" class="stage" sandbox="allow-scripts" title="Scène"></iframe>
+
+    <div class="result" id="result" hidden>
+      <div class="result-bar">
+        <span class="result-label">Résultat</span>
+        <div class="tabs" id="tabs"></div>
+        <button class="icon-btn" id="reloadBtn" title="Recharger">↻</button>
+        <button class="icon-btn" id="folderBtn" title="Ouvrir le dossier">▤</button>
+        <button class="icon-btn" id="openBtn" title="Ouvrir dans le navigateur">↗</button>
+        <button class="icon-btn" id="closeResult" title="Fermer (revenir à la scène)">✕</button>
+      </div>
+      <iframe id="frame" title="Résultat"></iframe>
+    </div>
+
+    <!-- l'orbe flotte dans le coin ; il sort de la fenêtre quand il agit sur l'ordinateur -->
+    <div class="voice" id="voiceDock">
+      <div class="captions" id="captions"></div>
+      <div class="dock-core">
+        <div class="orb-wrap" id="orbWrap"><canvas id="orb" width="420" height="420"></canvas></div>
+        <button id="micBtn" class="mic" aria-pressed="false" title="Micro (Espace · Ctrl+Maj+Espace partout)">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg>
+        </button>
+        <div class="hint" id="hint">Espace pour parler</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LUMEN : bouton flottant ; un clic ouvre le menu (état, réglages, consommation) -->
+  <div class="usage-wrap float-menu">
+    <div class="brand" id="brandBtn" title="Menu"><span class="dot"></span>LUMEN<span class="usage-badge" id="usageBadge">— %</span><span class="caret">▾</span></div>
+    <div class="usage-panel" id="usagePanel" hidden>
+      <div class="menu-status">
+        <div class="pill" id="statePill">En veille</div>
+        <div class="pill soft" id="sttPill" title="Reconnaissance vocale locale">Whisper…</div>
+      </div>
+
+      <div class="menu-section">Réglages</div>
+      <label class="menu-field">Moteur <select id="engineSelect"></select></label>
+      <label class="menu-field">Voix <select id="voiceSelect"></select></label>
+      <div class="menu-buttons">
+        <button class="ghost" id="hfBtn">Mains libres</button>
+        <button class="ghost" id="muteBtn">Son</button>
+        <button class="ghost" id="newBtn">Nouvelle conversation</button>
+      </div>
+
+      <div class="menu-section">Consommation</div>
+      <div class="up-kicker">Fenêtre de 5 heures · ton plan</div>
+      <div class="up-big"><span id="upConv">—</span><small>de la fenêtre pour cette conversation</small></div>
+      <div class="up-bar"><div class="up-fill-other" id="upOther"></div><div class="up-fill-conv" id="upConvBar"></div></div>
+      <div class="up-legend"><span><i class="lg conv"></i>Cette conversation</span><span><i class="lg other"></i>Déjà utilisé avant</span><span id="upTotal">— %</span></div>
+      <div class="up-rows">
+        <div class="up-row"><span>Dernier message</span><b id="upLast">—</b></div>
+        <div class="up-row"><span>Messages</span><b id="upTurns">0</b></div>
+        <div class="up-row sub"><span>· Réponses de Lumen</span><b id="upSrcMoteur">—</b></div>
+        <div class="up-row sub" hidden><span>· Arbitre du modèle</span><b id="upSrcArbitre">—</b></div>
+        <div class="up-row sub"><span>· Dessins</span><b id="upSrcDessin">—</b></div>
+        <div class="up-row"><span>Remise à zéro dans</span><b id="upReset">—</b></div>
+        <div class="up-row"><span>Semaine</span><b id="upWeek">—</b></div>
+      </div>
+      <div class="up-foot"><span id="upNote">Lecture en cours…</span><button class="ghost small" id="upRefresh">Actualiser</button></div>
+    </div>
+  </div>
+
+  <!-- bouton « Voir le résultat » : flottant, au-dessus de la bande de déplacement (cliquable en entier) -->
+  <button class="result-toggle" id="resultToggle" hidden>Voir le résultat</button>
+
+  <!-- étapes du travail : flottent sous LUMEN, seulement quand il y en a -->
+  <ol class="plan float-plan" id="plan"></ol>
+
+  <!-- messages : flottent en bas à gauche, sans cadre, et s'estompent vers le haut -->
+  <div class="feed float-feed" id="feed"></div>
+
+  <!-- saisie au clavier et arrêt : flottent en bas au centre -->
+  <div class="float-bar">
+    <form class="typebar" id="typeForm">
+      <input id="typeInput" placeholder="Écrire à Lumen…" autocomplete="off">
+    </form>
+    <button class="ghost stop-chip" id="stopBtn" title="Arrêter (Échap)">Stop</button>
+  </div>
+
+<script src="app.js"></script>
+</body>
+</html>
