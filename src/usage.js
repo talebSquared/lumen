@@ -2,7 +2,7 @@
 // Source réelle : les événements « rate_limit_event » que Claude Code émet après chaque appel
 // (utilisation de la fenêtre de 5 h et de la semaine, au pour cent près).
 // Pour estimer finement chaque message (sous le pour cent), on calibre un rapport « % par dollar d'équivalent API »
-// en comparant la montée réelle du pourcentage au coût cumulé des appels de Jarvis.
+// en comparant la montée réelle du pourcentage au coût cumulé des appels de Lumen.
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
@@ -90,7 +90,7 @@ function snapshot() {
     five, week: st.week, updatedAt: st.updatedAt, calibrated: !!st.ratio,
     conv: {
       measured: conv,                                  // montée réelle de la fenêtre depuis le début (au pour cent près, inclut tout usage du compte)
-      estimated: est(st.conv.cost),                    // estimation fine pour Jarvis seul
+      estimated: est(st.conv.cost),                    // estimation fine pour Lumen seul
       turns: st.conv.turns,
       startedAt: st.conv.startedAt,
       bySource: Object.fromEntries(Object.entries(st.conv.bySource).map(([k, v]) => [k, est(v)])),

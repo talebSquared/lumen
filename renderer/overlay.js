@@ -1,4 +1,4 @@
-// Orbe de Jarvis sur le bureau : vole jusqu'à chaque endroit où il agit, montre ses clics et ce qu'il dit.
+// Orbe de Lumen sur le bureau : vole jusqu'à chaque endroit où il agit, montre ses clics et ce qu'il dit.
 const O = window.orb;
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
 const bubble = document.getElementById('bubble'), act = document.getElementById('act'), say = document.getElementById('say'), stopTag = document.getElementById('stop');

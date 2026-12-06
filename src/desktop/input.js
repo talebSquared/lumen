@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 
 const CS = String.raw`
 using System; using System.Runtime.InteropServices; using System.Threading;
-public static class JarvisInput {
+public static class LumenInput {
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -147,8 +147,8 @@ const waiting = new Map();
 function proc() {
   if (ps && ps.exitCode == null) return ps;
   // le script va dans un fichier : l'entrée standard reste libre pour les ordres
-  const file = require('path').join(require('os').tmpdir(), 'jarvis-input.ps1');
-  require('fs').writeFileSync(file, `$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n${CS}\n'@\n[JarvisInput]::Run()\n`, 'utf8');
+  const file = require('path').join(require('os').tmpdir(), 'lumen-input.ps1');
+  require('fs').writeFileSync(file, `$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n${CS}\n'@\n[LumenInput]::Run()\n`, 'utf8');
   ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
   ps.stdout.setEncoding('utf8');
   ps.stdout.on('data', (d) => {

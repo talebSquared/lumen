@@ -49,6 +49,15 @@
 
       <div class="menu-section">Réglages</div>
       <label class="menu-field">Moteur <select id="engineSelect"></select></label>
+      <label class="menu-field claude-only">Cerveau <select id="brainSelect">
+        <option value="complet">Complet · ton Claude Code</option>
+        <option value="leger">Léger · économie</option>
+      </select></label>
+      <label class="menu-field claude-only">Modèle <select id="modelSelect">
+        <option value="sonnet">Sonnet · équilibré</option>
+        <option value="opus">Opus · le plus puissant</option>
+        <option value="haiku">Haiku · rapide</option>
+      </select></label>
       <label class="menu-field">Voix <select id="voiceSelect"></select></label>
       <div class="menu-buttons">
         <button class="ghost" id="hfBtn">Mains libres</button>
@@ -89,6 +98,17 @@
       <input id="typeInput" placeholder="Écrire à Lumen…" autocomplete="off">
     </form>
     <button class="ghost stop-chip" id="stopBtn" title="Arrêter (Échap)">Stop</button>
+  </div>
+
+  <!-- confirmation intégrée (remplace la boîte de dialogue Windows) -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-text" id="modalText"></div>
+      <div class="modal-actions">
+        <button class="ghost" id="modalNo">Annuler</button>
+        <button class="primary" id="modalYes">Confirmer</button>
+      </div>
+    </div>
   </div>
 
 <script src="app.js"></script>

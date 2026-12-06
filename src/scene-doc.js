@@ -1,5 +1,5 @@
 // Notice du kit d'animation J, partagée par le serveur MCP et l'agent dessinateur.
-const SCENE_DOC = `Compose une scène animée sur l'affichage de Jarvis, en JavaScript, avec le kit J. Elle apparaît quand ta voix arrive à cet endroit de ta réponse et reste au moins 9 s.
+const SCENE_DOC = `Compose une scène animée sur l'affichage de Lumen, en JavaScript, avec le kit J. Elle apparaît quand ta voix arrive à cet endroit de ta réponse et reste au moins 9 s.
 N'en fais pas pour montrer ton travail de code : l'atelier le montre déjà automatiquement (code qui s'écrit, modifications, commandes). Sers-t'en pour expliquer, résumer, annoncer, montrer une progression ou un résultat.
 
 Forme : J.scene({ layout, cols }, [ blocs… ])

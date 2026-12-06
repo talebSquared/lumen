@@ -34,7 +34,7 @@ You talk, Lumen listens (local Whisper), thinks and works with Claude Code (file
 git clone <this repo>
 cd lumen
 npm install
-npm start          # or double-click Jarvis.bat
+npm start          # or double-click Lumen.bat
 ```
 
 First launch downloads the Whisper model into `models/` (may take a few minutes).
@@ -55,9 +55,9 @@ Mic ─► local Whisper (src/stt.js) ─► text ─► front desk (src/front.j
                                                    │
                                                    ▼
                         engine connector (src/engines/: claude.js, codex.js)
-                                                   │  each engine gets the "jarvis" MCP server
+                                                   │  each engine gets the "lumen" MCP server
                                                    ▼
-        src/mcp/jarvis-mcp.js — scene · draw · view · plan · step · preview · clear
+        src/mcp/lumen-mcp.js — scene · draw · view · plan · step · preview · clear
                                 ecran · cliquer · taper · touches · musique · ouvrir · media
                                 carte · noter (local project knowledge graph)
                                                    │ local HTTP (token)
@@ -91,7 +91,7 @@ Lumen can control your computer. Built-in guardrails make it ask out loud before
 
 ## En français
 
-Lumen est pensé en français (voix, consignes, réflexes). Lancer : `npm install` puis `npm start` (ou double-clic sur `Jarvis.bat`). Il faut Windows, Node 20+, et Claude Code installé et connecté. Le modèle Whisper se télécharge au premier lancement.
+Lumen est pensé en français (voix, consignes, réflexes). Lancer : `npm install` puis `npm start` (ou double-clic sur `Lumen.bat`). Il faut Windows, Node 20+, et Claude Code installé et connecté. Le modèle Whisper se télécharge au premier lancement.
 
 ## License
 

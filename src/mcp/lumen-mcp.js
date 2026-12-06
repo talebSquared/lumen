@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// Serveur MCP « jarvis » : les outils qu'un moteur (Claude, Codex, ou tout client MCP) utilise pour piloter l'écran de Jarvis.
-// Lancé par le moteur en stdio. Il relaie chaque appel à l'application via JARVIS_BRIDGE (HTTP local).
+// Serveur MCP « lumen » : les outils qu'un moteur (Claude, Codex, ou tout client MCP) utilise pour piloter l'écran de Lumen.
+// Lancé par le moteur en stdio. Il relaie chaque appel à l'application via LUMEN_BRIDGE (HTTP local).
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
 
-const BRIDGE = process.env.JARVIS_BRIDGE || 'http://127.0.0.1:4748';
-const TOKEN = process.env.JARVIS_TOKEN || '';
+const BRIDGE = process.env.LUMEN_BRIDGE || 'http://127.0.0.1:4748';
+const TOKEN = process.env.LUMEN_TOKEN || '';
 
 async function ui(action, payload) {
   try {
     const r = await fetch(`${BRIDGE}/ui`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': TOKEN },
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Token': TOKEN },
       body: JSON.stringify({ action, payload }),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -36,7 +36,7 @@ Forme : J.scene({ layout: 'center'|'stack'|'grid'|'split', cols }, [ blocs… ])
   J.image('fichier.png' | 'https://…', { caption })
 Exemple : J.scene({ layout: 'stack' }, [J.title('Déploiement', { kicker: 'Rimal' }), J.flow(['Code', 'Serveur', 'En ligne'], { active: 2 })])`;
 
-const server = new McpServer({ name: 'jarvis', version: '4.0.0' });
+const server = new McpServer({ name: 'lumen', version: '4.0.0' });
 
 server.registerTool('scene', {
   title: 'Composer une scène animée',

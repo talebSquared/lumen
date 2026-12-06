@@ -1,4 +1,4 @@
-// Lumen (ex-Talebot, ex-Jarvis) — processus principal Electron.
+// Lumen — processus principal Electron.
 const { app, BrowserWindow, ipcMain, globalShortcut, shell, session } = require('electron');
 const http = require('http');
 const fs = require('fs');
@@ -13,7 +13,7 @@ const desktop = require('./src/desktop');
 const quick = require('./src/quick');
 const reflex = require('./src/reflex');
 const front = require('./src/front'); // standardiste Gemini : répond seul aux messages simples, confie le reste à Claude
-const DESK_TOOLS = /^mcp__jarvis__(ecran|cliquer|taper|touches|defiler|glisser)$/; // outils qui pilotent la souris et le clavier
+const DESK_TOOLS = /^mcp__lumen__(ecran|cliquer|taper|touches|defiler|glisser)$/; // outils qui pilotent la souris et le clavier
 const usage = require('./src/usage');
 const { spawnJsonl, findExe, kill } = require('./src/engines/util');
 const SYSTEM_PROMPT = require('./src/prompt');
@@ -21,6 +21,7 @@ const SYSTEM_PROMPT = require('./src/prompt');
 const fullBrain = () => config.brain !== 'leger';
 const sessKey = (id) => (fullBrain() ? id + ':complet' : id); // une session par cerveau (dossiers de travail différents)
 
+app.setName('Lumen'); // nom affiché par Windows (fenêtres, notifications)
 const ROOT = __dirname;
 const WORKSPACE = path.join(ROOT, 'workspace');
 const os = require('os');
@@ -51,7 +52,7 @@ const MIME = {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'POST' && url.pathname === '/ui') {
-    if (req.headers['x-jarvis-token'] !== TOKEN) { res.writeHead(403); return res.end(); }
+    if (req.headers['x-lumen-token'] !== TOKEN) { res.writeHead(403); return res.end(); }
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 2e6) req.destroy(); });
     req.on('end', () => {
@@ -137,7 +138,7 @@ function rel(p) {
 }
 function describeTool(name, i) {
   const short = name.replace(/^mcp__([^_]+)__/, '');
-  if (name.startsWith('mcp__jarvis__')) return null; // déjà visible à l'écran
+  if (name.startsWith('mcp__lumen__')) return null; // déjà visible à l'écran
   switch (name) {
     case 'Write': return { icon: 'write', label: `Crée ${rel(i.file_path)}` };
     case 'Edit': case 'MultiEdit': case 'NotebookEdit': return { icon: 'edit', label: `Modifie ${rel(i.file_path || i.notebook_path)}` };
@@ -223,8 +224,8 @@ async function getSession() {
     session: config.sessions[sessKey(engine.id)],
     mcp: {
       command: process.execPath,
-      args: [path.join(ROOT, 'src', 'mcp', 'jarvis-mcp.js')],
-      env: { ELECTRON_RUN_AS_NODE: '1', JARVIS_BRIDGE: `http://127.0.0.1:${PORT}`, JARVIS_TOKEN: TOKEN },
+      args: [path.join(ROOT, 'src', 'mcp', 'lumen-mcp.js')],
+      env: { ELECTRON_RUN_AS_NODE: '1', LUMEN_BRIDGE: `http://127.0.0.1:${PORT}`, LUMEN_TOKEN: TOKEN },
     },
     onEvent: (ev) => {
       if (ev.type === 'tool') {
@@ -391,7 +392,14 @@ async function reflexOrSay(text) {
 ipcMain.handle('say', (_e, text) => reflexOrSay(String(text)));
 ipcMain.handle('stop', () => stopEngine());
 ipcMain.handle('reset', () => { usage.resetConversation(); closeSession(); delete config.sessions[sessKey(config.engine)]; saveConfig(); });
-ipcMain.handle('set-config', (_e, patch) => { if (patch.engine && patch.engine !== config.engine) closeSession(); config = { ...config, ...patch }; saveConfig(); return config; });
+ipcMain.handle('set-config', (_e, patch) => {
+  if (patch.engine && patch.engine !== config.engine) closeSession();
+  // cerveau (complet / léger) : chacun a sa propre session → on repart sur la bonne
+  if (patch.brain && patch.brain !== (config.brain || 'complet')) closeSession();
+  // modèle : changé à chaud si la session le permet (la conversation continue), sinon pris au prochain démarrage
+  if (patch.model && patch.model !== config.model && sess && sess.setModel) sess.setModel(patch.model);
+  config = { ...config, ...patch }; saveConfig(); return config;
+});
 ipcMain.handle('stt', async (_e, buf, interim) => {
   const audio = new Float32Array(buf);
   try { return { text: await stt.transcribe(audio, (s) => send('stt-status', s)) }; }
@@ -418,66 +426,66 @@ function createWindow() {
   desktop.init(win, { onStop: (why) => { stopEngine(); send('hush', { why }); send('engine', { type: 'tool', icon: 'agent', label: 'Vous avez repris la main' }); } });
   win.once('ready-to-show', () => win.show());
 
-  // Mode test : JARVIS_AUTOSAY="…" envoie une demande, JARVIS_SNAP=<dossier> enregistre une capture toutes les 4 s.
-  // Mode test : JARVIS_CONSOLE=1 affiche les messages de la scène (erreurs des dessins) dans la console.
-  if (process.env.JARVIS_CONSOLE) win.webContents.on('console-message', (e) => console.log('[scène]', e.message || e));
-  // Mode test : JARVIS_DESKTEST=<fichier.jpg> → l'orbe sort, regarde l'écran (sans cliquer), enregistre la capture.
-  if (process.env.JARVIS_DESKTEST) setTimeout(async () => {
+  // Mode test : LUMEN_AUTOSAY="…" envoie une demande, LUMEN_SNAP=<dossier> enregistre une capture toutes les 4 s.
+  // Mode test : LUMEN_CONSOLE=1 affiche les messages de la scène (erreurs des dessins) dans la console.
+  if (process.env.LUMEN_CONSOLE) win.webContents.on('console-message', (e) => console.log('[scène]', e.message || e));
+  // Mode test : LUMEN_DESKTEST=<fichier.jpg> → l'orbe sort, regarde l'écran (sans cliquer), enregistre la capture.
+  if (process.env.LUMEN_DESKTEST) setTimeout(async () => {
     try {
       const { screen } = require('electron'), d = screen.getPrimaryDisplay(), c = desktop.capSize(), s = desktop.toScreen(c.w / 2, c.h / 2);
       await require('./src/desktop/input').move(s.px, s.py);
       console.log('DESKTEST écran', JSON.stringify(d.bounds), 'échelle', d.scaleFactor, '→ curseur attendu au centre', Math.round(d.bounds.width / 2), Math.round(d.bounds.height / 2), 'réel', JSON.stringify(screen.getCursorScreenPoint()));
-      const r = await desktop.act({ kind: 'look', label: 'Je regarde l’écran' }); fs.writeFileSync(process.env.JARVIS_DESKTEST, Buffer.from(r.image.data, 'base64')); console.log('DESKTEST', r.message); }
+      const r = await desktop.act({ kind: 'look', label: 'Je regarde l’écran' }); fs.writeFileSync(process.env.LUMEN_DESKTEST, Buffer.from(r.image.data, 'base64')); console.log('DESKTEST', r.message); }
     catch (e) { console.log('DESKTEST ERR', e.message); }
     await desktop.leave(); console.log('DESKTEST fin');
   }, 4000);
-  if (process.env.JARVIS_SNAP) {
+  if (process.env.LUMEN_SNAP) {
     let n = 0;
     setInterval(async () => {
       const img = await win.webContents.capturePage();
-      fs.writeFileSync(path.join(process.env.JARVIS_SNAP, `snap-${String(++n).padStart(3, '0')}.png`), img.toPNG());
+      fs.writeFileSync(path.join(process.env.LUMEN_SNAP, `snap-${String(++n).padStart(3, '0')}.png`), img.toPNG());
     }, 4000);
   }
   // Autotest de la chaîne voix : TTS → décodage 16 kHz → Whisper (dans l'app). Résultat dans la console, puis quitte.
-  if (process.env.JARVIS_SELFTEST) {
+  if (process.env.LUMEN_SELFTEST) {
     win.webContents.once('did-finish-load', async () => {
-      const phrase = process.env.JARVIS_SELFTEST;
+      const phrase = process.env.LUMEN_SELFTEST;
       const res = await win.webContents.executeJavaScript(`(async () => {
-        const r = await window.jarvis.speak(${JSON.stringify(phrase)});
+        const r = await window.lumen.speak(${JSON.stringify(phrase)});
         if (r.error) return 'TTS ERREUR ' + r.error;
         const ctx = new OfflineAudioContext(1, 16000 * 30, 16000);
         const ab = await ctx.decodeAudioData(r.audio.buffer.slice(r.audio.byteOffset, r.audio.byteOffset + r.audio.byteLength));
         const t0 = performance.now();
-        const s = await window.jarvis.transcribe(ab.getChannelData(0));
+        const s = await window.lumen.transcribe(ab.getChannelData(0));
         return JSON.stringify({ words: r.words.length, heard: s.text, error: s.error, ms: Math.round(performance.now() - t0) });
       })()`);
       console.log('SELFTEST', res);
       app.quit();
     });
   }
-  // JARVIS_EVAL=<fichier.js> : exécute un test dans l'interface (expression async), affiche le résultat, puis quitte.
-  if (process.env.JARVIS_EVAL) {
+  // LUMEN_EVAL=<fichier.js> : exécute un test dans l'interface (expression async), affiche le résultat, puis quitte.
+  if (process.env.LUMEN_EVAL) {
     win.webContents.once('did-finish-load', async () => {
       await new Promise((r) => setTimeout(r, 2500));
-      try { console.log('EVAL', await win.webContents.executeJavaScript(fs.readFileSync(process.env.JARVIS_EVAL, 'utf8'))); }
+      try { console.log('EVAL', await win.webContents.executeJavaScript(fs.readFileSync(process.env.LUMEN_EVAL, 'utf8'))); }
       catch (e) { console.log('EVAL ERREUR', e.message); }
-      if (process.env.JARVIS_DRAWTEST) {
-        startDraw({ brief: process.env.JARVIS_DRAWTEST });
+      if (process.env.LUMEN_DRAWTEST) {
+        startDraw({ brief: process.env.LUMEN_DRAWTEST });
         await new Promise((r) => { const t = setInterval(async () => { const st = await win.webContents.executeJavaScript('window.__drawLog || []'); if (st.some((x) => x !== 'start')) { clearInterval(t); console.log('DRAW', JSON.stringify(st)); r(); } }, 500); setTimeout(r, 90000); });
       }
       app.quit();
     });
   }
-  // JARVIS_SCENES=<fichier> : joue des scènes de test (séparées par une ligne ---), une toutes les 5 s.
-  if (process.env.JARVIS_SCENES) {
-    const scenes = fs.readFileSync(process.env.JARVIS_SCENES, 'utf8').split(/^---\s*$/m);
+  // LUMEN_SCENES=<fichier> : joue des scènes de test (séparées par une ligne ---), une toutes les 5 s.
+  if (process.env.LUMEN_SCENES) {
+    const scenes = fs.readFileSync(process.env.LUMEN_SCENES, 'utf8').split(/^---\s*$/m);
     win.webContents.once('did-finish-load', () => scenes.forEach((code, i) => setTimeout(() => win.webContents.executeJavaScript(`toStage({ type: 'scene', code: ${JSON.stringify(code)} })`), 2500 + i * 5000)));
   }
   const autosay = (text, delay) => win.webContents.once('did-finish-load', () => setTimeout(() => {
     win.webContents.executeJavaScript(`document.getElementById('typeInput').value = ${JSON.stringify(text)}; document.getElementById('typeForm').requestSubmit();`);
   }, delay));
-  if (process.env.JARVIS_AUTOSAY) autosay(process.env.JARVIS_AUTOSAY, 1500);
-  if (process.env.JARVIS_AUTOSAY2) autosay(process.env.JARVIS_AUTOSAY2, Number(process.env.JARVIS_AUTOSAY2_AT || 30000));
+  if (process.env.LUMEN_AUTOSAY) autosay(process.env.LUMEN_AUTOSAY, 1500);
+  if (process.env.LUMEN_AUTOSAY2) autosay(process.env.LUMEN_AUTOSAY2, Number(process.env.LUMEN_AUTOSAY2_AT || 30000));
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 

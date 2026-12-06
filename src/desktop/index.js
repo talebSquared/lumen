@@ -1,4 +1,4 @@
-// Contrôle du bureau : Jarvis voit l'écran, l'orbe sort de la fenêtre et vole jusqu'à chaque endroit où il agit.
+// Contrôle du bureau : Lumen voit l'écran, l'orbe sort de la fenêtre et vole jusqu'à chaque endroit où il agit.
 // Coordonnées données au moteur = pixels de la capture (CAP_W de large) ; converties ici en pixels écran.
 const { BrowserWindow, screen, desktopCapturer, globalShortcut, ipcMain } = require('electron');
 const path = require('path');
@@ -132,7 +132,7 @@ async function act(a) {
       break;
     }
     case 'keys': {
-      // Échap envoyé par Jarvis lui-même ne doit pas déclencher l'arrêt d'urgence
+      // Échap envoyé par Lumen lui-même ne doit pas déclencher l'arrêt d'urgence
       const esc = /\b(esc|escape|echap|échap)\b/i.test(a.combo);
       if (esc) try { globalShortcut.unregister('Escape'); } catch {}
       try { await input.keys(a.combo); } finally { if (esc && active) globalShortcut.register('Escape', abort); }

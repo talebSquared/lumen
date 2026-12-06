@@ -33,7 +33,7 @@ module.exports = {
 
     function start() {
       // alwaysLoad : les outils de Lumen sont chargés d'office (sinon, avec la recherche d'outils, il faudrait un aller-retour de plus avant chaque premier dessin ou musique)
-      const mcpConfig = JSON.stringify({ mcpServers: { jarvis: { type: 'stdio', command: mcp.command, args: mcp.args, env: mcp.env, alwaysLoad: true } } });
+      const mcpConfig = JSON.stringify({ mcpServers: { lumen: { type: 'stdio', command: mcp.command, args: mcp.args, env: mcp.env, alwaysLoad: true } } });
       const args = [
         '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
         '--permission-mode', 'auto', '--model', current,
@@ -44,14 +44,14 @@ module.exports = {
           enabledPlugins: { 'superpowers@anthropic-plugin-directory': false },
           modelSettings: Object.fromEntries(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map((m) => [m, { autoCompactWindow: 60000 }])),
         })] : [
-          // mode léger (économie) : ni extensions, ni hooks, ni connecteurs, ni compétences de l'utilisateur ; seulement l'outil Jarvis et les outils de base
+          // mode léger (économie) : ni extensions, ni hooks, ni connecteurs, ni compétences de l'utilisateur ; seulement l'outil Lumen et les outils de base
           '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands',
           '--tools', 'Bash,Read,Edit,Write,Glob,Grep,Agent,WebSearch,WebFetch',
         ]),
         '--system-prompt-snapshot', 'off', // le prompt et la notice des outils restent à jour même en reprenant une session
         '--append-system-prompt', systemPrompt,
         '--mcp-config', mcpConfig,
-        '--allowedTools', 'mcp__jarvis',
+        '--allowedTools', 'mcp__lumen',
       ];
       if (sessionId) args.push('--resume', sessionId);
       const me = spawnJsonl(bin, args, {

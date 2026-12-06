@@ -1,5 +1,5 @@
-// Jarvis — interface (processus de rendu)
-const J = window.jarvis;
+// Lumen — interface (processus de rendu)
+const J = window.lumen;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const feed = $('feed'), planEl = $('plan'), captions = $('captions'), stage = $('stage');
@@ -12,7 +12,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // =====================================================================
 // État
 // =====================================================================
-const S = { mic: false, hearing: false, duck: false, busy: false, speaking: false, transcribing: false, muted: localStorage.jarvisMuted === '1', stageMode: 'none', result: false };
+const S = { mic: false, hearing: false, duck: false, busy: false, speaking: false, transcribing: false, muted: localStorage.lumenMuted === '1', stageMode: 'none', result: false };
 const LABELS = { idle: 'En veille', listening: 'J’écoute', transcribing: 'Je transcris', thinking: 'Je travaille', speaking: 'Je parle' };
 const state = () => (S.mic || S.hearing ? 'listening' : S.transcribing ? 'transcribing' : S.speaking ? 'speaking' : S.busy ? 'thinking' : 'idle');
 function render() {
@@ -39,10 +39,10 @@ function addMsg(cls, html) {
   feed.scrollTop = feed.scrollHeight;
   return d;
 }
-let jarvisBubble = null;
-function appendJarvisText(t) {
-  if (!jarvisBubble) jarvisBubble = addMsg('jarvis', '');
-  jarvisBubble.textContent = (jarvisBubble.textContent + ' ' + t).trim();
+let lumenBubble = null;
+function appendLumenText(t) {
+  if (!lumenBubble) lumenBubble = addMsg('lumen', '');
+  lumenBubble.textContent = (lumenBubble.textContent + ' ' + t).trim();
   feed.scrollTop = feed.scrollHeight;
 }
 function setPlan(steps) {
@@ -219,8 +219,8 @@ function looksEnglish(t) {
 function enqueueSpeech(text) {
   const t = cleanForSpeech(text);
   if (!t) return;
-  appendJarvisText(t);
-  if (hold) return; // l'utilisateur a dit « top » : Jarvis se tait jusqu'à sa prochaine demande
+  appendLumenText(t);
+  if (hold) return; // l'utilisateur a dit « top » : Lumen se tait jusqu'à sa prochaine demande
   if (looksEnglish(t)) return; // notes de travail en anglais (« Now the server side… ») : affichées dans le Fil, pas dites
   queue.push({ kind: 'speech', text: t, tts: S.muted ? Promise.resolve({ error: 'muet' }) : J.speak(t) });
   pump();
@@ -310,9 +310,9 @@ function flushText() { if (pending.trim()) enqueueSpeech(pending); pending = '';
 function applyUi(action, p) {
   if (action === 'plan') setPlan(p.steps || []);
   else if (action === 'step') setStep(p.index);
-  else if (action === 'scene') { closeResult(); localStorage.jarvisScene = p.code; toStage({ type: 'scene', code: p.code }); }
+  else if (action === 'scene') { closeResult(); localStorage.lumenScene = p.code; toStage({ type: 'scene', code: p.code }); }
   else if (action === 'preview') openResult(p.file);
-  else if (action === 'clear') { closeResult(); delete localStorage.jarvisScene; toStage({ type: 'clear' }); }
+  else if (action === 'clear') { closeResult(); delete localStorage.lumenScene; toStage({ type: 'clear' }); }
 }
 J.onUi(async ({ action, payload, reqId }) => {
   if (action === 'drawn') { // dessin fabriqué en parallèle : affiché dès qu'il est prêt, sans attendre la voix
@@ -365,7 +365,7 @@ J.onEngine((ev) => {
       flushText();
       addMsg('tool', `<span class="ic">${ICONS[ev.icon] || '•'}</span>${esc(ev.label)}`);
       lastActivity = ev.label;
-      jarvisBubble = null;
+      lumenBubble = null;
       if (!S.speaking && !queue.length) idleCaption();
       break;
     case 'turn_done':
@@ -373,7 +373,7 @@ J.onEngine((ev) => {
       S.busy = false; hold = false; render();
       if (ev.error) addMsg('error', esc(ev.error));
       else finishPlan();
-      jarvisBubble = null;
+      lumenBubble = null;
       if (!S.speaking && !queue.length) idleCaption();
       // une fois tout dit, l'atelier s'efface et l'orbe revient (le résultat et les scènes restent)
       clearTimeout(idleTimer);
@@ -387,13 +387,13 @@ function idleCaption() {
 }
 
 // =====================================================================
-// Envoi — on peut parler pendant que Jarvis travaille : le message rejoint le travail en cours.
+// Envoi — on peut parler pendant que Lumen travaille : le message rejoint le travail en cours.
 // =====================================================================
 function send(text, note = '') {
   const during = S.busy;
   shutUp(); hold = false;
   addMsg('user', esc(text));
-  jarvisBubble = null; pending = '';
+  lumenBubble = null; pending = '';
   if (!during) {
     lastActivity = '';
     toStage({ type: 'newturn' }); // l'animation affichée reste
@@ -415,23 +415,37 @@ $('typeForm').onsubmit = (e) => { e.preventDefault(); const v = $('typeInput').v
 $('stopBtn').onclick = () => { shutUp(); J.stop(); };
 // l'utilisateur a repris la main sur l'ordinateur (clavier, souris, Échap) : silence immédiat jusqu'à sa prochaine demande
 J.onHush(() => { shutUp(); hold = true; duck(false); S.busy = false; render(); });
-$('newBtn').onclick = () => {
-  if (!confirm('Repartir sur une nouvelle conversation ?')) return;
-  shutUp(); J.reset(); closeResult(); delete localStorage.jarvisScene; toStage({ type: 'reset' }); feed.innerHTML = ''; setLine(null);
+// confirmation dans l'interface de Lumen (pas de boîte de dialogue Windows)
+function askConfirm(text, yes = 'Confirmer') {
+  const m = $('modal');
+  $('modalText').textContent = text; $('modalYes').textContent = yes;
+  m.hidden = false; $('modalYes').focus();
+  return new Promise((done) => {
+    const close = (ok) => { m.hidden = true; $('modalYes').onclick = $('modalNo').onclick = m.onclick = null; document.removeEventListener('keydown', key, true); done(ok); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } else if (e.key === 'Enter') { e.preventDefault(); close(true); } else if (e.key === ' ') e.stopPropagation(); };
+    $('modalYes').onclick = () => close(true);
+    $('modalNo').onclick = () => close(false);
+    m.onclick = (e) => { if (e.target === m) close(false); };
+    document.addEventListener('keydown', key, true);
+  });
+}
+$('newBtn').onclick = async () => {
+  if (!(await askConfirm('Repartir sur une nouvelle conversation ?', 'Nouvelle conversation'))) return;
+  shutUp(); J.reset(); closeResult(); delete localStorage.lumenScene; toStage({ type: 'reset' }); feed.innerHTML = ''; setLine(null);
   S.busy = false; render();
   planEl.innerHTML = '<li class="empty">Dis-moi ce qu’on construit.</li>';
 };
-$('muteBtn').onclick = () => { S.muted = !S.muted; localStorage.jarvisMuted = S.muted ? '1' : '0'; if (S.muted && audio) audio.pause(); render(); };
+$('muteBtn').onclick = () => { S.muted = !S.muted; localStorage.lumenMuted = S.muted ? '1' : '0'; if (S.muted && audio) audio.pause(); render(); };
 
 // =====================================================================
 // Micro + Whisper
 //  · mode « mains libres » (par défaut) : le micro reste ouvert, une détection de voix découpe les phrases.
-//    Si l'utilisateur parle pendant que Jarvis parle, la voix de Jarvis baisse, puis se coupe :
-//    « top », « stop », « attends »… → Jarvis se tait ; une vraie phrase → elle part au moteur, avec ce qu'il disait.
+//    Si l'utilisateur parle pendant que Lumen parle, la voix de Lumen baisse, puis se coupe :
+//    « top », « stop », « attends »… → Lumen se tait ; une vraie phrase → elle part au moteur, avec ce qu'il disait.
 //  · mode manuel : Espace / bouton pour ouvrir et fermer le micro (comme avant).
 // =====================================================================
 let ctx = null, stream = null, analyser = null, chunks = [], interimTimer = null, interimBusy = false, sttReady = false;
-const HF = { on: localStorage.jarvisHandsFree !== '0', paused: false, node: null };
+const HF = { on: localStorage.lumenHandsFree !== '0', paused: false, node: null };
 async function openMic(onFrame) {
   stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   ctx = new AudioContext({ sampleRate: 16000 });
@@ -497,13 +511,13 @@ const FRAME = 320;                  // 20 ms à 16 kHz
 const START_FRAMES = 5;             // 100 ms de voix pour ouvrir un segment
 const END_FRAMES = 40;              // 0,8 s de silence pour le fermer (une reprise juste après est recollée au même message)
 const PREROLL = 15;                 // 300 ms gardés avant le début
-const CUT_FRAMES = 30;              // 600 ms de voix franche pendant que Jarvis parle → il se tait
+const CUT_FRAMES = 30;              // 600 ms de voix franche pendant que Lumen parle → il se tait
 const MAX_SEG = 16000 * 30;
 const V = { carry: new Float32Array(0), floor: 0.004, run: 0, silent: 0, voiced: 0, pre: [], seg: null, segLen: 0, cut: false };
 function vadFrame(f) {
   let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
   const rms = Math.sqrt(s / f.length);
-  // seuil adaptatif : il suit le bruit de fond (descend vite, monte lentement) ; plus strict quand Jarvis parle (écho)
+  // seuil adaptatif : il suit le bruit de fond (descend vite, monte lentement) ; plus strict quand Lumen parle (écho)
   const thr = Math.max(V.floor * (S.speaking ? 4 : 3), S.speaking ? 0.02 : 0.01);
   const voice = rms > thr;
   if (!V.seg) {
@@ -600,13 +614,13 @@ function dedupe(t) {
   return t.replace(/(\b[\p{L}']+[,.]?\s+)(?:\1){3,}/giu, '$1$1$1').replace(/((?:\b[\p{L}']+\b[\s,]+){1,4}?)\1{4,}/giu, '$1');
 }
 
-// Pendant qu'on vérifie si c'est vraiment l'utilisateur : la voix de Jarvis est en pause (pas jetée).
+// Pendant qu'on vérifie si c'est vraiment l'utilisateur : la voix de Lumen est en pause (pas jetée).
 let paused = false, cutSentence = '';
 function holdVoice() {
   if (audio && !audio.paused) { cutSentence = curSentence; audio.pause(); paused = true; }
   else if (S.speaking) cutSentence = curSentence;
 }
-function release() {           // fausse alerte (écho, bruit) : Jarvis reprend où il en était
+function release() {           // fausse alerte (écho, bruit) : Lumen reprend où il en était
   duck(false);
   if (paused && audio) audio.play().catch(() => {});
   paused = false; cutSentence = '';
@@ -615,13 +629,13 @@ function duck(on) { S.duck = on; if (audio) audio.volume = on ? 0.18 : 1; }
 
 // ---------- filtres ----------
 const words = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
-const STOP = new Set(['top', 'stop', 'stoppe', 'stopper', 'attends', 'attend', 'chut', 'silence', 'arrete', 'arretes', 'pause', 'ok', 'okay', 'tais', 'toi', 'jarvis', 'non', 'bon', 'ca', 'suffit', 'deux', 'secondes', 'minute', 'une', 'hop', 'ho', 'oh', 'eh', 'he']);
+const STOP = new Set(['top', 'stop', 'stoppe', 'stopper', 'attends', 'attend', 'chut', 'silence', 'arrete', 'arretes', 'pause', 'ok', 'okay', 'tais', 'toi', 'lumen', 'non', 'bon', 'ca', 'suffit', 'deux', 'secondes', 'minute', 'une', 'hop', 'ho', 'oh', 'eh', 'he']);
 const STOP_CORE = new Set(['top', 'stop', 'stoppe', 'stopper', 'attends', 'attend', 'chut', 'silence', 'arrete', 'arretes', 'pause', 'tais', 'suffit']);
 function isStopOnly(t) { const w = words(t); return w.length > 0 && w.length <= 8 && w.every((x) => STOP.has(x)) && w.some((x) => STOP_CORE.has(x)); }
 // Hallucinations classiques de Whisper sur du silence
 const NOISE = [/sous-?titr/i, /amara\.org/i, /merci d'avoir regard/i, /abonnez-vous/i, /^\W*(merci|musique|\.+)\W*$/i];
 const isNoise = (t) => NOISE.some((re) => re.test(t));
-// Écho : Jarvis s'entend lui-même dans les haut-parleurs → la phrase ressemble à ce qu'il vient de dire
+// Écho : Lumen s'entend lui-même dans les haut-parleurs → la phrase ressemble à ce qu'il vient de dire
 let spokenLog = [];
 function rememberSpoken(t) { const now = Date.now(); spokenLog.push({ t: now, w: words(t) }); spokenLog = spokenLog.filter((x) => now - x.t < 45000); }
 function isEcho(text) {
@@ -645,7 +659,7 @@ function hfStop() {
 }
 function setHandsFree(on) {
   if (S.mic) micOff();
-  HF.on = on; localStorage.jarvisHandsFree = on ? '1' : '0';
+  HF.on = on; localStorage.lumenHandsFree = on ? '1' : '0';
   updateHfBtn();
   if (on) hfStart(); else hfStop();
 }
@@ -760,7 +774,7 @@ setInterval(() => { const st = state(), l = st === 'speaking' ? Math.min(1, spea
   previewBase = init.previewBase;
   files = init.files;
   stage.src = init.stageUrl;
-  if (localStorage.jarvisScene) toStage({ type: 'scene', code: localStorage.jarvisScene }); // la dernière animation revient
+  if (localStorage.lumenScene) toStage({ type: 'scene', code: localStorage.lumenScene }); // la dernière animation revient
   const es = $('engineSelect');
   init.engines.forEach((e) => {
     const o = document.createElement('option');
@@ -769,7 +783,15 @@ setInterval(() => { const st = state(), l = st === 'speaking' ? Math.min(1, spea
     es.appendChild(o);
   });
   es.value = init.config.engine;
-  es.onchange = () => { J.setConfig({ engine: es.value }); addMsg('tool', `<span class="ic">⇄</span>Moteur : ${esc(es.selectedOptions[0].textContent)}`); };
+  // Cerveau et modèle : réglages propres au moteur Claude
+  const bs = $('brainSelect'), ms = $('modelSelect');
+  bs.value = init.config.brain || 'complet';
+  ms.value = ['sonnet', 'opus', 'haiku'].includes(init.config.model) ? init.config.model : 'sonnet';
+  const claudeOnly = () => document.querySelectorAll('.claude-only').forEach((el) => { el.hidden = es.value !== 'claude'; });
+  claudeOnly();
+  es.onchange = () => { J.setConfig({ engine: es.value }); claudeOnly(); addMsg('tool', `<span class="ic">⇄</span>Moteur : ${esc(es.selectedOptions[0].textContent)}`); };
+  bs.onchange = () => { J.setConfig({ brain: bs.value }); addMsg('tool', `<span class="ic">⇄</span>Cerveau : ${esc(bs.selectedOptions[0].textContent)}`); };
+  ms.onchange = () => { J.setConfig({ model: ms.value }); addMsg('tool', `<span class="ic">⇄</span>Modèle : ${esc(ms.selectedOptions[0].textContent)}`); };
   const vs = $('voiceSelect');
   init.voices.forEach((v) => { const o = document.createElement('option'); o.value = v.id; o.textContent = v.label; vs.appendChild(o); });
   vs.value = init.config.voice;

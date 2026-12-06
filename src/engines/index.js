@@ -1,12 +1,12 @@
 // Connecteur de moteurs.
 //
-// Un moteur = un agent de code en ligne de commande (Claude Code, Codex…) que Jarvis pilote.
+// Un moteur = un agent de code en ligne de commande (Claude Code, Codex…) que Lumen pilote.
 // Un moteur exporte :
 //   { id, label, live, available(), createSession({ cwd, systemPrompt, mcp, session, onEvent }) }
 // createSession renvoie { send(text), interrupt(), close(), busy, session }.
 //   - live: true  → send() pendant un tour est intégré au travail en cours (Claude)
 //   - live: false → send() pendant un tour est mis en file (Codex)
-// mcp = { command, args, env } : le serveur MCP « jarvis » (src/mcp/jarvis-mcp.js) à brancher sur l'agent,
+// mcp = { command, args, env } : le serveur MCP « lumen » (src/mcp/lumen-mcp.js) à brancher sur l'agent,
 // qui lui donne les outils pour piloter l'écran.
 //
 // Événements normalisés (onEvent) :

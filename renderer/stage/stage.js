@@ -1,7 +1,7 @@
 // Contrôleur de la scène : reçoit les messages de l'interface, affiche les scènes du moteur
 // et l'atelier automatique (ce que le moteur fait en direct).
 (() => {
-  const { codeView, treeView, diffView, esc, h } = window.JarvisKit;
+  const { codeView, treeView, diffView, esc, h } = window.LumenKit;
   const post = (msg) => parent.postMessage(msg, '*');
 
   // ---------------- modes ----------------

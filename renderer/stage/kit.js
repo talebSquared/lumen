@@ -1,5 +1,5 @@
 // =====================================================================
-// Kit de scène Jarvis — blocs d'animation modulaires.
+// Kit de scène Lumen — blocs d'animation modulaires.
 //
 // Le moteur compose une scène en quelques lignes :
 //   J.scene({ layout: 'split' }, [
@@ -736,5 +736,5 @@
   };
 
   window.J = J;
-  window.JarvisKit = { codeView, treeView, diffView, hl, esc, h, wait };
+  window.LumenKit = { codeView, treeView, diffView, hl, esc, h, wait };
 })();

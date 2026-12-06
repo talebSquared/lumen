@@ -22,14 +22,14 @@ module.exports = {
     let sessionId = session || null, child = null, busy = false;
     const queue = [];
     const cfg = [
-      '-c', `mcp_servers.jarvis.command=${toml(mcp.command)}`,
-      '-c', `mcp_servers.jarvis.args=${toml(mcp.args)}`,
-      ...Object.entries(mcp.env || {}).flatMap(([k, v]) => ['-c', `mcp_servers.jarvis.env.${k}=${toml(v)}`]),
+      '-c', `mcp_servers.lumen.command=${toml(mcp.command)}`,
+      '-c', `mcp_servers.lumen.args=${toml(mcp.args)}`,
+      ...Object.entries(mcp.env || {}).flatMap(([k, v]) => ['-c', `mcp_servers.lumen.env.${k}=${toml(v)}`]),
     ];
 
     function run(prompt) {
       busy = true; onEvent({ type: 'busy' });
-      const text = sessionId ? prompt : `<consignes_jarvis>\n${systemPrompt}\n</consignes_jarvis>\n\n${prompt}`;
+      const text = sessionId ? prompt : `<consignes_lumen>\n${systemPrompt}\n</consignes_lumen>\n\n${prompt}`;
       const args = sessionId
         ? ['exec', 'resume', sessionId, '--json', '--skip-git-repo-check', '--full-auto', ...cfg, '-']
         : ['exec', '--json', '--skip-git-repo-check', '--full-auto', ...cfg, '-'];

@@ -5,7 +5,7 @@
 const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
 
 // formules de politesse et d'introduction autour de la commande
-const PRE = "(?:(?:ok|bon|alors|vas-y|allez|hey|lumen|talebot|jarvis)[ ,]+)*(?:(?:est-ce que )?(?:tu peux|peux-tu|tu pourrais|pourrais-tu)(?: me)? )?";
+const PRE = "(?:(?:ok|bon|alors|vas-y|allez|hey|lumen)[ ,]+)*(?:(?:est-ce que )?(?:tu peux|peux-tu|tu pourrais|pourrais-tu)(?: me)? )?";
 const POST = "(?:[ ,]+(?:s'il te plait|s'il vous plait|stp|svp|merci|maintenant|tout de suite|vite|steuplait))*";
 const whole = (core) => new RegExp('^' + PRE + core + POST + '[ .!?]*$');
 

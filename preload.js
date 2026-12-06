@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const on = (ch) => (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on(ch, h); return () => ipcRenderer.off(ch, h); };
 
-contextBridge.exposeInMainWorld('jarvis', {
+contextBridge.exposeInMainWorld('lumen', {
   init: () => ipcRenderer.invoke('init'),
   say: (text) => ipcRenderer.invoke('say', text),
   stop: () => ipcRenderer.invoke('stop'),

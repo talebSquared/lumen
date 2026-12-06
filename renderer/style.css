@@ -83,7 +83,7 @@ aside { border-right: 1px solid var(--line); padding: 18px 18px 14px; display: f
 .feed::-webkit-scrollbar { width: 5px; } .feed::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 .msg { font-size: 13px; line-height: 1.5; animation: fade .35s ease; }
 .msg.user { align-self: flex-end; background: var(--ink); color: #fff; padding: 7px 12px; border-radius: 14px 14px 4px 14px; max-width: 92%; }
-.msg.jarvis { color: var(--ink-2); }
+.msg.lumen { color: var(--ink-2); }
 .msg.tool { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .msg.tool .ic { flex-shrink: 0; width: 18px; height: 18px; border-radius: 6px; background: var(--soft); display: grid; place-items: center; font-size: 10px; color: var(--ink); }
 .msg.error { color: #c2410c; font-size: 12.5px; }
@@ -231,7 +231,7 @@ body { display: block; }
 .float-feed > :first-child { margin-top: auto; } /* les messages se posent en bas */
 .float-feed .msg { max-width: 100%; }
 .float-feed .msg.user { align-self: flex-start; border-radius: 16px 16px 16px 5px; box-shadow: var(--shadow); }
-.float-feed .msg.jarvis { background: var(--glass); backdrop-filter: blur(12px); padding: 8px 12px; border-radius: 16px 16px 16px 5px; box-shadow: var(--shadow); color: var(--ink); }
+.float-feed .msg.lumen { background: var(--glass); backdrop-filter: blur(12px); padding: 8px 12px; border-radius: 16px 16px 16px 5px; box-shadow: var(--shadow); color: var(--ink); }
 .float-feed .msg.tool { padding-left: 4px; text-shadow: 0 0 8px #fff, 0 0 2px #fff; }
 .float-feed .msg.tool .ic { background: var(--glass-strong); box-shadow: var(--shadow); }
 .float-feed .msg.error { background: var(--glass-strong); padding: 6px 12px; border-radius: 12px; box-shadow: var(--shadow); }
@@ -274,3 +274,14 @@ body.has-side .stage { --l: calc(min(380px, 34vw) + 40px); }
   padding: 8px 16px; background: var(--ink); color: #fff; border: 0; box-shadow: var(--shadow);
 }
 .result-toggle:hover { background: var(--accent); border: 0; }
+
+/* Confirmation intégrée */
+.modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(12,14,24,.18); backdrop-filter: blur(6px); animation: modalIn .18s ease-out; }
+.modal[hidden] { display: none; }
+.modal-card { width: min(380px, 90vw); background: var(--glass-strong); backdrop-filter: blur(18px); border-radius: 20px; padding: 22px 22px 18px; box-shadow: var(--shadow); }
+.modal-text { font-size: 15px; color: var(--ink); line-height: 1.45; margin-bottom: 18px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); padding: 6px 15px; border-radius: 999px; cursor: pointer; font-size: 12px; }
+.primary:hover { opacity: .88; }
+@keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
+.menu-field[hidden] { display: none; }
