@@ -45,7 +45,8 @@ try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) 
 const saveConfig = () => fs.writeFile(CONFIG_FILE, JSON.stringify(config, null, 2), () => {});
 
 let win = null;
-const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+let remote = null; // accès téléphone (src/remote.js)
+const send = (ch, data) => { if (ch === 'engine' && remote) remote.broadcast(data); if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 // ---------------- serveur local : aperçu + pont MCP ----------------
 const MIME = {
@@ -341,16 +342,32 @@ function uiCall(action, payload) {
 
 // ---------------- agent dessinateur (en parallèle du moteur) ----------------
 let drawSeq = 0;
-function startDraw({ brief }) {
+// Ce que le standardiste répond à « quel modèle tourne ? »
+front.setState(() => {
+  const m = config.model && config.model !== 'auto' ? config.model : 'sonnet';
+  const name = { haiku: 'Claude Haiku', sonnet: 'Claude Sonnet', opus: 'Claude Opus' }[m] || m;
+  return `toi (standardiste) = Gemini Flash-Lite ; le cerveau qui travaille = ${name} (cerveau ${config.brain === 'leger' ? 'léger' : 'complet'}) ; `
+    + `dessins = ${config.drawModel || 'Gemini'} pour un dessin rapide, ${config.drawDetailModel || 'Claude Sonnet'} pour un dessin détaillé ; Opus sur demande (« fais-le avec Opus »).`;
+});
+
+// Dessin : Gemini (gratuit) par défaut ; « détaillé » → Claude (drawDetailModel, Sonnet par défaut) ; modèle nommé → celui-là.
+// Chaque dessin Claude est un processus séparé : il ne touche pas au cache de la conversation.
+function startDraw({ brief, model, detail }) {
+  detail = detail === true || detail === 'detaille';
   const id = ++drawSeq;
   brief = String(brief || '').trim();
+  const MODELS = ['gemini', 'haiku', 'sonnet', 'opus'];
+  if (!MODELS.includes(model)) model = null;
+  if (model === 'gemini' && !front.available()) model = null;
   send('draw', { id, phase: 'start', brief });
   (async () => {
     let code = null, error = null;
     // 1er essai : Gemini (gratuit) s'il est disponible ; en cas d'erreur, Claude Sonnet corrige avec le message d'erreur
-    const first = config.drawModel || (front.available() && config.front !== 'off' ? 'gemini' : 'sonnet');
+    const first = model || (detail ? (config.drawDetailModel || 'sonnet') : null) || config.drawModel || (front.available() && config.front !== 'off' ? 'gemini' : 'sonnet');
+    const retryModel = first === 'opus' ? 'opus' : (config.drawRetryModel || 'sonnet');
+    send('engine', { type: 'tool', icon: 'agent', label: 'Dessin par ' + ({"gemini":"Gemini","haiku":"Claude Haiku","sonnet":"Claude Sonnet","opus":"Claude Opus"}[first] || first) + (detail ? ' (détaillé)' : '') });
     for (let attempt = 0; attempt < (config.drawAttempts || 2); attempt++) {
-      try { code = await drawer.draw(brief, { retry: error && code ? { code, error } : null, model: attempt === 0 ? first : (config.drawRetryModel || 'sonnet'), cwd: WORKSPACE }); }
+      try { code = await drawer.draw(brief, { retry: error && code ? { code, error } : null, model: attempt === 0 ? first : retryModel, cwd: WORKSPACE, detail, timeout: first === 'opus' || detail ? 300000 : 150000 }); }
       catch (e) { error = e.message; code = null; continue; }
       const v = await uiCall('drawn', { id, code }); // l'interface valide la scène puis l'affiche
       if (v.ok) return send('draw', { id, phase: 'done' });
@@ -408,7 +425,7 @@ const ASK_FRONT = /\b(d[ée]sactive|coupe|enl[èe]ve|arr[êe]te|active|r[ée]act
 async function reflexOrSay(text) {
   const clean = String(text).replace(/^\[[\s\S]*?\]\s*/, '');
   // « débloque » : Claude de nouveau autorisé malgré le plafond de conversation (jusqu'à la prochaine nouvelle conversation)
-  if (ASK_UNLOCK.test(clean) && clean.split(/s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
+  if (ASK_UNLOCK.test(clean) && clean.split(/\s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
   const sw = ASK_FRONT.exec(clean);
   if (sw) {
     config.front = /^(d|c|e|arr)/i.test(sw[1]) ? 'off' : 'gemini'; saveConfig();
@@ -431,7 +448,7 @@ async function reflexOrSay(text) {
       if (!f.delegate) {
         const labels = []; let found = '';
         for (const a of f.actions) {
-          if (a.name === 'dessiner') { startDraw({ brief: a.args.brief }); labels.push('Dessin : ' + cut(a.args.brief, 40)); }
+          if (a.name === 'dessiner') { startDraw({ brief: a.args.brief, model: a.args.modele, detail: a.args.detail }); labels.push('Dessin : ' + cut(a.args.brief, 40)); }
           else if (a.name === 'rechercher_web') { // recherche gratuite (DuckDuckGo / Open-Meteo + Gemini) ; en cas d'échec, Claude prend le relais
             send('engine', { type: 'tool', icon: 'agent', label: 'Je cherche sur le web (gratuit) : ' + cut(a.args.question, 50) });
             const w = await websearch.answer(String(a.args.question || clean)); found = w.reply; labels.push(w.label); usage.countFree('recherche');
@@ -455,6 +472,26 @@ async function reflexOrSay(text) {
 }
 ipcMain.handle('say', (_e, text) => reflexOrSay(String(text)));
 ipcMain.handle('stop', () => stopEngine());
+ipcMain.handle('remote-info', () => remoteInfo());
+async function startRemote() {
+  if (config.remote === false) return;
+  if (!/^\d{6}$/.test(config.remotePin || '')) { config.remotePin = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); saveConfig(); }
+  remote = require('./src/remote').create({
+    port: config.remotePort || 7878,
+    getPin: () => config.remotePin,
+    stop: () => stopEngine(),
+    say: async (text) => {
+      send('engine', { type: 'tool', icon: 'agent', label: '📱 Téléphone : ' + cut(text, 60) });
+      try {
+        const r = await reflexOrSay(text);
+        if (r && r.local && r.reply) { remote.broadcast({ type: 'text', text: r.reply }); remote.broadcast({ type: 'turn_done' }); }
+      } catch (e) { remote.broadcast({ type: 'text', text: 'Erreur : ' + e.message }); remote.broadcast({ type: 'turn_done' }); }
+    },
+  });
+  if (!(await remote.start())) { remote = null; return; }
+  console.log('[remote] téléphone : ' + remoteInfo().urls.join(' ') + ' · code ' + config.remotePin);
+}
+const remoteInfo = () => remote ? { urls: remote.addresses().map((a) => `http://${a}:${remote.port}`), pin: config.remotePin } : null;
 ipcMain.handle('reset', () => { guard.unlock = false; usage.resetConversation(); closeSession(); delete config.sessions[sessKey(config.engine)]; saveConfig(); });
 ipcMain.handle('set-config', (_e, patch) => {
   if (patch.engine && patch.engine !== config.engine) closeSession();
@@ -597,6 +634,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'microphone'].includes(perm));
   createWindow();
   initUpdates();
+  startRemote();
   globalShortcut.register('Control+Shift+Space', () => { send('mic-toggle'); });
   // préchauffe Whisper en arrière-plan
   stt.load((s) => send('stt-status', s)).catch((e) => send('stt-status', { phase: 'error', message: e.message }));
