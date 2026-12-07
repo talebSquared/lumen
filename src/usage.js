@@ -17,7 +17,7 @@ const st = {
   five: null,            // { pct, resetsAt }
   week: null,            // { pct, resetsAt }
   updatedAt: 0,
-  ratio: saved.ratio || null, // % de la fenêtre de 5 h par dollar d'équivalent API (appris)
+  ratio: saved.ratio && saved.ratio <= 33 ? saved.ratio : null, // (ancien rapport invraisemblable > 33 : oublié) % de la fenêtre de 5 h par dollar d'équivalent API (appris)
   conv: { basePct: null, baseReset: null, cost: 0, bySource: { moteur: 0, arbitre: 0, dessin: 0 }, turns: 0, startedAt: Date.now() },
   last: null,            // { cost, source } dernier message complet du moteur
   turnCost: 0,           // coût cumulé depuis le début du message en cours (moteur + arbitre + dessins)
@@ -47,12 +47,15 @@ function onRateLimit(info) {
 
 // Calibrage : quand le pourcentage réel a monté d'au moins 2 points, on en déduit le rapport %/$.
 let costSinceAnchor = 0;
+const RATIO_MAX = 33;
 function calibrate(pct, reset) {
   if (!st.cal || st.cal.reset !== reset || pct < st.cal.pct) { st.cal = { pct, reset }; costSinceAnchor = 0; return; }
   const dp = pct - st.cal.pct;
   if (dp >= 2 && costSinceAnchor > 0) {
     const r = dp / costSinceAnchor;
-    st.ratio = st.ratio ? st.ratio * 0.6 + r * 0.4 : r; // lissage
+    // la fenêtre monte aussi quand tu utilises Claude ailleurs (terminal, site) : ces montées gonflent le rapport.
+    // On rejette les rapports invraisemblables (> 33 %/$, soit une fenêtre de moins de 3 $).
+    if (r <= RATIO_MAX) st.ratio = st.ratio ? st.ratio * 0.6 + r * 0.4 : r;
     st.cal = { pct, reset }; costSinceAnchor = 0;
     save();
   }
@@ -179,12 +182,15 @@ function observe(ev, source, tracker) {
     if (source === 'sonde') return;
     st.conv.cost += d; costSinceAnchor += d; st.turnCost += d;
     st.conv.bySource[source] = (st.conv.bySource[source] || 0) + d;
-    if (source === 'moteur') { st.last = { cost: st.turnCost }; st.turnCost = 0; st.conv.turns++; }
+    if (source === 'moteur') { st.last = { cost: st.turnCost, real: st.turnPct0 != null && st.five ? Math.max(0, st.five.pct - st.turnPct0) : null }; st.turnCost = 0; st.conv.turns++; }
     emit();
   }
 }
 
 const est = (usd) => (st.ratio ? usd * st.ratio : null);
+// l'estimation ne peut jamais dépasser la montée réelle de la fenêtre (mesurée par Anthropic) sur la même période
+const capped = (e, real) => (e == null ? real ?? null : real == null ? e : Math.min(e, real));
+function turnStart() { st.turnPct0 = st.five?.pct ?? null; }
 function snapshot() {
   const five = st.five;
   const conv = five && st.conv.basePct != null ? Math.max(0, five.pct - st.conv.basePct) : null;
@@ -193,12 +199,12 @@ function snapshot() {
     five, week: st.week, updatedAt: st.updatedAt, calibrated: !!st.ratio,
     conv: {
       measured: conv,                                  // montée réelle de la fenêtre depuis le début (au pour cent près, inclut tout usage du compte)
-      estimated: est(st.conv.cost),                    // estimation fine pour Lumen seul
+      estimated: capped(est(st.conv.cost), conv),      // estimation fine pour Lumen seul, plafonnée par la montée réelle
       turns: st.conv.turns,
       startedAt: st.conv.startedAt,
       bySource: Object.fromEntries(Object.entries(st.conv.bySource).map(([k, v]) => [k, est(v)])),
     },
-    last: st.last ? { estimated: est(st.last.cost) } : null,
+    last: st.last ? { estimated: capped(est(st.last.cost), st.last.real), usd: st.last.cost } : null,
     detail: { last: rows(ledger.last), conv: rows(ledger.conv), calls: ledger.conv.calls, free: { ...free } },
   };
 }
@@ -218,4 +224,4 @@ function countFree(kind) { free[kind] = (free[kind] || 0) + 1; emit(); }
 
 function setPlan(p) { if (p && p !== saved.plan) { saved.plan = p; } }
 
-module.exports = { observe, snapshot, resetConversation, setPlan, countFree, on: (fn) => bus.on('change', fn) };
+module.exports = { turnStart, observe, snapshot, resetConversation, setPlan, countFree, on: (fn) => bus.on('change', fn) };

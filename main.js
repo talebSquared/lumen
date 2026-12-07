@@ -264,7 +264,7 @@ const ASK_MODEL = /\b(?:passe|bascule|utilise|prends|mets|reviens|repasse|change
 const ASK_BRAIN = /\b(?:passe|bascule|mets|reviens|repasse|change)\b[^.?!]{0,25}\b(?:mode|cerveau)\s+(l[ée]ger|complet)\b/i;
 async function say(text) {
   desktop.resume();
-  guard.tools = 0; guard.tripped = false; guard.startPct = usage.snapshot().five?.pct ?? null;
+  guard.tools = 0; guard.tripped = false; guard.startPct = usage.snapshot().five?.pct ?? null; usage.turnStart();
   const b = ASK_BRAIN.exec(String(text).replace(/^\[[\s\S]*?\]\s*/, ''));
   if (b) {
     const brain = /^l/i.test(b[1]) ? 'leger' : 'complet';
@@ -300,7 +300,8 @@ function costLine() {
   if (!rows.length) return;
   const total = snap.last?.estimated;
   const parts = rows.slice(0, 5).map((r) => `${SHORT(r.key)} ${Math.round(r.share)} %${r.tokens ? ' (' + kfmt(r.tokens) + ')' : ''}`);
-  send('engine', { type: 'tool', icon: 'agent', label: (total != null ? `Coût ≈ ${total.toFixed(2).replace('.', ',')} % : ` : 'Coût : ') + parts.join(' · ') });
+  send('engine', { type: 'tool', icon: 'agent', label: (total != null ? `Coût ≈ ${total.toFixed(2).replace('.', ',')} %` : 'Coût')
+    + (snap.last?.usd != null ? ` (${snap.last.usd.toFixed(2).replace('.', ',')} $ équiv. API)` : '') + ' : ' + parts.join(' · ') });
 }
 
 // ---------------- garde-fou de crédit ----------------
