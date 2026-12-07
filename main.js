@@ -424,9 +424,12 @@ const note = (t) => { localNotes.push(t); while (localNotes.length > 8) localNot
 const useFront = () => config.front !== 'off' && front.available();
 const ASK_FRONT = /\b(d[ée]sactive|coupe|enl[èe]ve|arr[êe]te|active|r[ée]active|remets|rallume)\b[^.?!]{0,20}\bgemini\b/i;
 async function reflexOrSay(text) {
-  const clean = String(text).replace(/^\[[\s\S]*?\]\s*/, '');
-  // « débloque » : Claude de nouveau autorisé malgré le plafond de conversation (jusqu'à la prochaine nouvelle conversation)
-  if (ASK_UNLOCK.test(clean) && clean.split(/\s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
+  // NFC : Whisper écrit parfois « é » en deux caractères (e + accent), invisibles à l'œil mais ratés par les expressions
+  text = String(text).normalize('NFC');
+  const clean = text.replace(/^\[[\s\S]*?\]\s*/, '');
+  const plain = clean.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // « débloque » (ou « de bloc », « débloquer »…) : Claude de nouveau autorisé malgré le plafond (jusqu'à la prochaine nouvelle conversation)
+  if ((ASK_UNLOCK.test(clean) || /\bde ?bloc|\bde ?bloqu/.test(plain)) && clean.split(/\s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
   const sw = ASK_FRONT.exec(clean);
   if (sw) {
     config.front = /^(d|c|e|arr)/i.test(sw[1]) ? 'off' : 'gemini'; saveConfig();
