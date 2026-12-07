@@ -243,7 +243,7 @@ async function getSession() {
       }
       if (ev.type === 'tool' || ev.type === 'tool_input' || ev.type === 'tool_result') { toWork(ev); return; }
       if (ev.type === 'tool_start') return;
-      if (ev.type === 'text') claudeSaid += ev.text; // les réponses de Claude rejoignent le fil du standardiste
+      if (ev.type === 'text') { claudeSaid += ev.text; if (lat.claudeWait) { lat.claudeWait = false; latLog('claude(1er mot)', Date.now() - lat.tc); } } // les réponses de Claude rejoignent le fil du standardiste
       if (ev.type === 'turn_done') {
         agentGate(false); // l'accord ne vaut que pour la demande
         desktop.leave(); // fin du tour : l'orbe arrête d'agir et flotte dans un coin du bureau
@@ -269,6 +269,7 @@ const ASK_AGENT = /(sous[- ]?agents?|agents? en parall[eè]le|lance (le|un|des) 
 function agentGate(on) { try { if (on) fs.writeFileSync(AGENT_FLAG(), '1'); else fs.rmSync(AGENT_FLAG(), { force: true }); } catch {} }
 agentGate(false);
 async function say(text) {
+  lat.claudeWait = true; lat.tc = Date.now();
   desktop.resume();
   guard.tools = 0; guard.tripped = false; guard.startPct = usage.snapshot().five?.pct ?? null; usage.turnStart();
   const b = ASK_BRAIN.exec(String(text).replace(/^\[[\s\S]*?\]\s*/, ''));
@@ -435,6 +436,7 @@ const note = (t) => { localNotes.push(t); while (localNotes.length > 8) localNot
 const useFront = () => config.front !== 'off' && front.available();
 const ASK_FRONT = /\b(d[ée]sactive|coupe|enl[èe]ve|arr[êe]te|active|r[ée]active|remets|rallume)\b[^.?!]{0,20}\bgemini\b/i;
 async function reflexOrSay(text) {
+  lat.t0 = Date.now(); lat.ttsWait = true; lat.last = Date.now();
   // NFC : Whisper écrit parfois « é » en deux caractères (e + accent), invisibles à l'œil mais ratés par les expressions
   text = String(text).normalize('NFC');
   const clean = text.replace(/^\[[\s\S]*?\]\s*/, '');
@@ -459,7 +461,9 @@ async function reflexOrSay(text) {
   // Standardiste : pas pendant un travail de Claude (le message rejoint alors ce travail), ni pour changer de cerveau ou de modèle
   if (useFront() && !(sess && sess.busy) && !ASK_BRAIN.test(clean) && !ASK_MODEL.test(clean)) {
     try {
+      const tf = Date.now();
       const f = await front.handle(text);
+      latLog('gemini' + (f.delegate ? '(→Claude)' : ''), Date.now() - tf);
       if (!f.delegate) {
         const labels = []; let found = '';
         for (const a of f.actions) {
@@ -516,15 +520,26 @@ ipcMain.handle('set-config', (_e, patch) => {
   if (patch.model && patch.model !== config.model && sess && sess.setModel) sess.setModel(patch.model);
   config = { ...config, ...patch }; saveConfig(); return config;
 });
+// Journal des délais (données/latence.log) : combien de temps prend chaque étape, et depuis combien de temps Lumen était inactif.
+// Sert à trouver ce qui ralentit « après une longue pause » (Whisper, Gemini, Claude ou la voix).
+const lat = { last: Date.now(), idle: 0, t0: 0, claudeWait: false, ttsWait: false };
+function latLog(stage, ms) {
+  try { fs.appendFileSync(path.join(DATA, 'latence.log'), `${new Date().toISOString()} pause=${lat.idle.toFixed(1)}min ${stage}=${Math.round(ms)}ms\n`); } catch {}
+}
 ipcMain.handle('stt', async (_e, buf, interim) => {
   const audio = new Float32Array(buf);
-  if (!interim) tts.warm(config.voice); // il vient de parler : la voix de la réponse se prépare déjà
-  try { return { text: await stt.transcribe(audio, (s) => send('stt-status', s)) }; }
+  if (!interim) {
+    tts.warm(config.voice); // il vient de parler : la voix de la réponse se prépare déjà
+    lat.idle = (Date.now() - lat.last) / 60000; lat.last = Date.now();
+  }
+  const t = Date.now();
+  try { const text = await stt.transcribe(audio, (s) => send('stt-status', s)); if (!interim) latLog('whisper(' + (audio.length / 16000).toFixed(1) + 's de voix)', Date.now() - t); return { text }; }
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('tts', async (_e, text) => {
+  const t = Date.now(), first = lat.ttsWait; lat.ttsWait = false;
   for (let i = 0; i < 2; i++) { // second essai tout de suite (connexion au service vocal qui ne répond pas)
-    try { const r = await tts.synth(text, config.voice, config.rate); return { audio: r.audio, words: r.words }; }
+    try { const r = await tts.synth(text, config.voice, config.rate); if (first) { latLog('voix(1re phrase)', Date.now() - t); latLog('total(jusqu\'à la voix)', Date.now() - lat.t0); } return { audio: r.audio, words: r.words }; }
     catch (e) { if (i === 1) return { error: e.message }; }
   }
 });
