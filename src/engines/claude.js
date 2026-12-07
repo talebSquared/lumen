@@ -31,6 +31,9 @@ module.exports = {
     const recap = []; let assistantText = '', context = 0, fresh = false;
     const remember = (who, t) => { t = t.replace(/\s+/g, ' ').trim(); if (!t) return; recap.push(who + ' : ' + (t.length > 350 ? t.slice(0, 350) + '…' : t)); while (recap.length > 8) recap.shift(); };
 
+    // Sous-agents seulement avec l'accord de l'utilisateur : crochet PreToolUse (voir src/agent-gate.js).
+    // ELECTRON_RUN_AS_NODE seulement dans la commande du crochet (pas dans l'environnement de Claude : ses commandes Bash lanceraient Electron en mode Node).
+    const gateHooks = { PreToolUse: [{ matcher: 'Agent|Task', hooks: [{ type: 'command', command: 'ELECTRON_RUN_AS_NODE=1 "' + process.execPath.replace(/\\/g, '/') + '" "' + require('path').join(__dirname, '..', 'agent-gate.js').replace(/\\/g, '/') + '"' }] }] };
     function start() {
       // alwaysLoad : les outils de Lumen sont chargés d'office (sinon, avec la recherche d'outils, il faudrait un aller-retour de plus avant chaque premier dessin ou musique)
       const mcpConfig = JSON.stringify({ mcpServers: { lumen: { type: 'stdio', command: mcp.command, args: mcp.args, env: mcp.env, alwaysLoad: true } } });
@@ -42,10 +45,12 @@ module.exports = {
         //   chaque requête relit tout le contexte, c'est 2/3 du coût ; un contexte plafonné garde le prix par message stable.
         ...(full ? ['--settings', JSON.stringify({
           enabledPlugins: { 'superpowers@anthropic-plugin-directory': false },
+          hooks: gateHooks,
           modelSettings: Object.fromEntries(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map((m) => [m, { autoCompactWindow: 160000 }])),
         })] : [
           // mode léger (économie) : ni extensions, ni hooks, ni connecteurs, ni compétences de l'utilisateur ; seulement l'outil Lumen et les outils de base
           '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands',
+          '--settings', JSON.stringify({ hooks: gateHooks }),
           '--tools', 'Bash,Read,Edit,Write,Glob,Grep,Agent,WebSearch,WebFetch',
         ]),
         '--append-system-prompt', systemPrompt,
@@ -56,7 +61,8 @@ module.exports = {
       const me = spawnJsonl(bin, args, {
         cwd, stdin: null, keepStdin: true, source: 'moteur',
         // mode complet : connecteurs et recherche d'outils comme dans une session normale (les outils des connecteurs restent différés : contexte léger)
-        env: full ? { MAX_THINKING_TOKENS: String(thinking) } : { ENABLE_TOOL_SEARCH: 'false', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', MAX_THINKING_TOKENS: String(thinking) },
+        env: { ...(full ? {} : { ENABLE_TOOL_SEARCH: 'false', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' }), MAX_THINKING_TOKENS: String(thinking),
+          LUMEN_AGENT_GATE: require('path').join(process.env.LUMEN_DATA || require('path').join(__dirname, '..', '..'), 'agent-allow.flag') },
         onJson: (ev) => { if (child === me) handle(ev); },
         onExit: (code, err) => {
           if (child !== me) return;

@@ -245,6 +245,7 @@ async function getSession() {
       if (ev.type === 'tool_start') return;
       if (ev.type === 'text') claudeSaid += ev.text; // les réponses de Claude rejoignent le fil du standardiste
       if (ev.type === 'turn_done') {
+        agentGate(false); // l'accord ne vaut que pour la demande
         desktop.leave(); // fin du tour : l'orbe arrête d'agir et flotte dans un coin du bureau
         if (ev.session) { config.sessions[sessKey(engine.id)] = ev.session; config.sessionAt = Date.now(); saveConfig(); }
         send('work', { kind: 'done' });
@@ -262,6 +263,11 @@ const MODEL_LABEL = { haiku: 'Haiku · rapide', sonnet: 'Sonnet · équilibré',
 const ASK_MODEL = /\b(?:passe|bascule|utilise|prends|mets|reviens|repasse|change)\b[^.?!]{0,25}\b(opus|sonnet|haiku)\b/i;
 // « passe en mode léger » / « repasse en cerveau complet »
 const ASK_BRAIN = /\b(?:passe|bascule|mets|reviens|repasse|change)\b[^.?!]{0,25}\b(?:mode|cerveau)\s+(l[ée]ger|complet)\b/i;
+// Sous-agents : interdits sauf accord explicite pour la demande en cours (« passe en Opus », « lance le sous-agent », « en parallèle »…)
+const AGENT_FLAG = () => path.join(DATA, 'agent-allow.flag');
+const ASK_AGENT = /(sous[- ]?agents?|agents? en parall[eè]le|lance (le|un|des) agents?|autorise (le|un|les) (sous[- ]?)?agents?)/i;
+function agentGate(on) { try { if (on) fs.writeFileSync(AGENT_FLAG(), '1'); else fs.rmSync(AGENT_FLAG(), { force: true }); } catch {} }
+agentGate(false);
 async function say(text) {
   desktop.resume();
   guard.tools = 0; guard.tripped = false; guard.startPct = usage.snapshot().five?.pct ?? null; usage.turnStart();
@@ -287,6 +293,7 @@ async function say(text) {
     }
     // ce que Lumen a fait tout seul depuis le dernier message (réflexes), pour que le cerveau garde le fil
     const notes = localNotes.splice(0);
+    agentGate(!!opusNote || (ASK_AGENT.test(text) && !/\b(pas|jamais|sans|aucun)\b[^.?!]{0,20}(sous[- ]?)?agent/i.test(text)));
     s.send(opusNote + (notes.length ? `[Entre-temps, Lumen a exécuté seul (sans toi) : ${notes.join(' ; ')}]\n${text}` : text));
   }
   catch (e) { send('engine', { type: 'turn_done', error: e.message }); }
@@ -325,7 +332,7 @@ function budgetBlocked() {
   if (conv != null && conv >= c.convPct) return `cette conversation a déjà pris ${Math.round(conv)} % de ta fenêtre`;
   return null;
 }
-const ASK_UNLOCK = /(d[ée]bloque|force|quand m[êe]me|ignore le (budget|garde-fou))/i;
+const ASK_UNLOCK = /\b(d[ée]bloque|force|quand m[êe]me|ignore le (budget|garde-fou))\b/i;
 function stopEngine() { if (sess) sess.interrupt(); }
 function closeSession() { if (sess) { sess.close(); sess = null; sessEngine = null; } }
 
