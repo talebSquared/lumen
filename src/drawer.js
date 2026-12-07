@@ -15,6 +15,7 @@ Exigences :
 - Un vrai visuel, riche, animé et juste : 3D avec J.three, dessin animé avec J.canvas, réseaux avec J.network, courbes avec J.chart, ou J.html + J.animate pour du sur-mesure.
 - Fond BLANC, élégant et sobre : traits foncés, une ou deux couleurs d'accent de J.colors. Jamais de fond sombre.
 - Textes très courts (titre, sur-titre, étiquettes de 1 à 3 mots), en français.
+- 3D : le sujet au centre (autour de 0,0,0), compact. Pas de sol, de mer ou de socle immense (au plus 20 % plus grand que le sujet), pas d'objet isolé loin du reste. 6 étiquettes au plus, sur des éléments éloignés les uns des autres (jamais deux étiquettes sur des voisins).
 - Le code s'exécute dans une iframe isolée : pas d'import, pas de fetch, pas de fichiers. Three.js est fourni par J.three.
 - Code sans erreur : vérifie chaque variable, chaque parenthèse. Les boucles d'animation doivent rester légères (60 images/s).
 

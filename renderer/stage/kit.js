@@ -419,7 +419,8 @@
   }
 
   J.module('three', (el, build, o) => {
-    const H = o.height || 420;
+    // hauteur : celle demandée, sinon l'essentiel de l'écran (une 3D de 420 px perdue au milieu d'un grand écran paraît minuscule)
+    const H = o.height || Math.max(420, Math.round((window.innerHeight || 700) * 0.66));
     const box = h('div'); box.style.cssText = `width:100%;height:${H}px;position:relative;overflow:hidden`;
     el.appendChild(box);
     const sc = el.closest('.scene');
@@ -453,8 +454,31 @@
       const fit = { c: new THREE.Vector3(), d: 7, c1: new THREE.Vector3(), d1: 7, ready: false };
       const measure = () => {
         const ry = world.rotation.y; world.rotation.y = 0; world.updateMatrixWorld(true);
+        // boîtes de chaque objet visible (pas les objets invisibles, transparents ou exclus)
+        const shown = (x) => { for (let y = x; y; y = y.parent) if (!y.visible) return false; const m = [].concat(x.material || []);
+          return !m.length || m.some((mm) => mm.visible !== false && !(mm.transparent && (mm.opacity ?? 1) < 0.08)); };
+        const boxes = [];
+        world.traverse((x) => { if ((x.isMesh || x.isLine) && !x.userData.noFit && shown(x)) { const b = new THREE.Box3().setFromObject(x); if (isFinite(b.min.x) && !b.isEmpty()) boxes.push(b); } });
+        // grands aplats (sol, mer, socle blanc sur fond blanc) : ils ne décident pas du cadrage s'ils débordent largement du reste
+        const flat = (b) => { const z = b.getSize(new THREE.Vector3()); return z.y < 0.04 * Math.max(z.x, z.z) || z.x < 0.04 * Math.max(z.y, z.z) || z.z < 0.04 * Math.max(z.x, z.y); };
+        // objets isolés très loin du groupe principal (un bateau au large, un avion) : centre médian, distance typique, on écarte au-delà de 2,5 fois
+        const solid = boxes.filter((b) => !flat(b));
+        if (solid.length >= 4) {
+          const cs0 = solid.map((b) => b.getCenter(new THREE.Vector3()));
+          const med = (a) => { a = [...a].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+          const m = new THREE.Vector3(med(cs0.map((v) => v.x)), med(cs0.map((v) => v.y)), med(cs0.map((v) => v.z)));
+          const ds = cs0.map((v) => v.distanceTo(m)), typ = [...ds].sort((x, y) => x - y)[Math.floor(ds.length * 0.8)];
+          for (let i = solid.length - 1; i >= 0; i--) if (ds[i] > 2.5 * typ + 0.5) solid.splice(i, 1);
+        }
+        const core = new THREE.Box3(); solid.forEach((b) => core.union(b));
         const bb = new THREE.Box3();
-        world.traverse((x) => { if ((x.isMesh || x.isLine) && x.visible && !x.userData.noFit) { const b = new THREE.Box3().setFromObject(x); if (isFinite(b.min.x)) bb.union(b); } });
+        if (core.isEmpty()) boxes.forEach((b) => bb.union(b));
+        else {
+          const cs = core.getSize(new THREE.Vector3()), cc = core.getCenter(new THREE.Vector3()), reach = Math.max(cs.x, cs.y, cs.z) * 0.75;
+          bb.copy(core);
+          // un aplat de taille raisonnable compte ; s'il est immense, on n'en garde que ce qui entoure le contenu
+          for (const b of boxes.filter(flat)) { const lim = new THREE.Box3(cc.clone().subScalar(reach), cc.clone().addScalar(reach)); bb.union(b.clone().intersect(lim)); }
+        }
         world.rotation.y = ry;
         if (bb.isEmpty()) return;
         // le contenu tourne autour de l'axe vertical (orbite) : on cadre tout le cercle qu'il balaie, pas seulement sa position du moment
