@@ -191,6 +191,15 @@ const est = (usd) => (st.ratio ? usd * st.ratio : null);
 // l'estimation ne peut jamais dépasser la montée réelle de la fenêtre (mesurée par Anthropic) sur la même période
 const capped = (e, real) => (e == null ? real ?? null : real == null ? e : Math.min(e, real));
 function turnStart() { st.turnPct0 = st.five?.pct ?? null; }
+// Part de la fenêtre prise par LA demande en cours, pendant qu'elle tourne : coût de Lumen seul (appels comptés un par un),
+// plafonné par la montée réelle. La montée réelle seule compterait aussi Claude utilisé ailleurs en même temps (terminal…).
+function turnPct() {
+  const real = st.turnPct0 != null && st.five ? Math.max(0, st.five.pct - st.turnPct0) : null;
+  let usd = 0, known = true;
+  for (const it of Object.values(ledger.turn.items)) for (const [m, u] of Object.entries(it.units)) { const f = saved.factor[m]; if (f) usd += u * f; else known = false; }
+  const e = known ? est(usd) : null;
+  return e == null ? real : Math.min(e, real ?? e);
+}
 function snapshot() {
   const five = st.five;
   const conv = five && st.conv.basePct != null ? Math.max(0, five.pct - st.conv.basePct) : null;
@@ -224,4 +233,4 @@ function countFree(kind) { free[kind] = (free[kind] || 0) + 1; emit(); }
 
 function setPlan(p) { if (p && p !== saved.plan) { saved.plan = p; } }
 
-module.exports = { turnStart, observe, snapshot, resetConversation, setPlan, countFree, on: (fn) => bus.on('change', fn) };
+module.exports = { turnStart, turnPct, observe, snapshot, resetConversation, setPlan, countFree, on: (fn) => bus.on('change', fn) };

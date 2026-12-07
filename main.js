@@ -390,7 +390,8 @@ function startDraw({ brief, model, detail }) {
 usage.on((snap) => {
   send('usage', snap);
   const pct = snap.five?.pct;
-  if (sess && sess.busy && pct != null && guard.startPct != null && pct - guard.startPct >= guardCfg().turnPct) budgetStop(`${Math.round(pct - guard.startPct)} % de ta fenêtre de 5 h pour une seule demande`);
+  const tp = usage.turnPct(); // Lumen seul (pas ton usage de Claude ailleurs au même moment)
+  if (sess && sess.busy && tp != null && tp >= guardCfg().turnPct) budgetStop(`${Math.round(tp)} % de ta fenêtre de 5 h pour une seule demande`);
 });
 // Sonde : un appel minuscule à Haiku pour lire le pourcentage actuel (coût négligeable).
 let probing = null;
