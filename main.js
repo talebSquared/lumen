@@ -316,23 +316,26 @@ function costLine() {
 // convPct = % max pour toute la conversation Lumen ; windowPct = au-delà de ce remplissage de la fenêtre, Claude n'est plus appelé.
 const guard = { tools: 0, startPct: null, tripped: false, unlock: false };
 const guardCfg = () => ({ turnPct: 4, maxTools: 30, convPct: 20, windowPct: 85, ...(config.budget || {}) });
+// Garde-fou DÉSACTIVÉ par défaut (demande de l'utilisateur, 7 déc.) : Lumen n'arrête ni ne bloque plus jamais Claude.
+// Les lignes de coût restent affichées. Pour le réactiver : "budget": { "enabled": true } dans config.json.
+const guardOn = () => config.budget?.enabled === true;
 const freshEnough = () => Date.now() - (config.sessionAt || 0) < 55 * 60 * 1000; // cache Claude = 1 h : au-delà, reprendre coûterait une réécriture complète → session neuve
 function budgetStop(why) {
-  if (guard.tripped || !sess || !sess.busy) return;
+  if (!guardOn() || guard.tripped || !sess || !sess.busy) return;
   guard.tripped = true; sess.interrupt();
   send('engine', { type: 'tool', icon: 'agent', label: 'Garde-fou crédit : ' + why });
   send('engine', { type: 'text', text: `J'ai arrêté pour protéger tes crédits : ${why}. Dis « continue » si tu veux que je poursuive. ` });
 }
 // → raison du blocage, ou null
 function budgetBlocked() {
-  if (guard.unlock) return null;
+  if (!guardOn() || guard.unlock) return null;
   const snap = usage.snapshot(), c = guardCfg();
   if (snap.five?.pct >= c.windowPct) return `ta fenêtre de 5 heures est déjà à ${Math.round(snap.five.pct)} %`;
   const conv = snap.conv?.estimated ?? snap.conv?.measured;
   if (conv != null && conv >= c.convPct) return `cette conversation a déjà pris ${Math.round(conv)} % de ta fenêtre`;
   return null;
 }
-const ASK_UNLOCK = /\b(d[ée]bloque|force|quand m[êe]me|ignore le (budget|garde-fou))\b/i;
+const ASK_UNLOCK = /\b(d[ée]bloque|ignore le (budget|garde-fou))\b/i;
 function stopEngine() { if (sess) sess.interrupt(); }
 function closeSession() { if (sess) { sess.close(); sess = null; sessEngine = null; } }
 
@@ -437,7 +440,7 @@ async function reflexOrSay(text) {
   const clean = text.replace(/^\[[\s\S]*?\]\s*/, '');
   const plain = clean.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   // « débloque » (ou « de bloc », « débloquer »…) : Claude de nouveau autorisé malgré le plafond (jusqu'à la prochaine nouvelle conversation)
-  if ((ASK_UNLOCK.test(clean) || /\bde ?bloc|\bde ?bloqu/.test(plain)) && clean.split(/\s+/).length <= 6) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
+  if (guardOn() && (ASK_UNLOCK.test(clean) || /\bde ?bloc|\bde ?bloqu/.test(plain)) && clean.split(/\s+/).length <= 4) { guard.unlock = true; return { local: true, reply: 'Débloqué. Claude répond de nouveau.', label: 'Garde-fou crédit levé' }; }
   const sw = ASK_FRONT.exec(clean);
   if (sw) {
     config.front = /^(d|c|e|arr)/i.test(sw[1]) ? 'off' : 'gemini'; saveConfig();
