@@ -641,7 +641,19 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 
+// Un seul Lumen à la fois : un deuxième lancement ne s'ouvre pas, il ramène la fenêtre déjà ouverte au premier plan.
+// (Deux Lumen = deux micros, deux voix, deux sessions Claude qui consomment en double.) Les modes de test font exception.
+const TEST_MODE = ['LUMEN_EVAL', 'LUMEN_SNAP', 'LUMEN_DESKTEST', 'LUMEN_DRAWTEST', 'LUMEN_AUTOSAY'].some((k) => process.env[k]);
+if (!TEST_MODE && !app.requestSingleInstanceLock()) { app.quit(); }
+else app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+});
+
 app.whenReady().then(() => {
+  if (!TEST_MODE && !app.hasSingleInstanceLock()) return; // deuxième lancement : il se ferme
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'microphone', 'clipboard-sanitized-write'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'microphone'].includes(perm));
   createWindow();
