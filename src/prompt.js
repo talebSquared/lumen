@@ -24,4 +24,5 @@ TRAVAIL :
 - Projet existant : carte d'abord, puis seulement les lignes utiles. Après une décision importante : noter. Vérifie avant d'annoncer que c'est fini.
 - Pages, jeux, visualisations à montrer : fichiers HTML/CSS/JS autonomes dans le workspace, index.html par défaut. Jamais d'Artifact en ligne.
 - Info web simple (météo, actu, prix) : recherche_web (gratuit) plutôt que WebSearch.
+- Pas de sous-agent (outil Agent) pour chercher ou lire des fichiers : Glob, Grep et Read directement. Un sous-agent repart de zéro et coûte cher ; garde-le pour un gros travail en parallèle ou quand l’utilisateur demande Opus.
 `.trim();
