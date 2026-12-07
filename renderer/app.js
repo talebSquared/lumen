@@ -234,12 +234,16 @@ async function pump() {
     const it = queue.shift();
     if (it.kind === 'visual') { applyUi(it.action, it.payload); continue; }
     const r = await it.tts;
-    while ((V.seg || draft) && myGen === gen) await sleep(150); // l'utilisateur parle : on attend qu'il ait fini
+    // l'utilisateur parle : on attend qu'il ait fini. Mais un bruit continu (vidéo, musique, ventilateur) garde parfois un
+    // segment ouvert : on n'attend que s'il y a eu de la voix il y a moins de 0,7 s, et jamais plus de 6 s (sinon Lumen semble figé).
+    const t0 = performance.now();
+    while (userTalking() && myGen === gen && performance.now() - t0 < 6000) await sleep(120);
     if (myGen !== gen) break;
     await playSpeech(it.text, r, myGen);
   }
   if (myGen === gen) { pumping = false; S.speaking = false; speakEndAt = Date.now(); render(); idleCaption(); }
 }
+function userTalking() { return (V.seg && performance.now() - V.lastVoice < 700) || (draft && S.transcribing) || (draft && V.seg && performance.now() - V.lastVoice < 700); }
 function playSpeech(text, r, myGen) {
   return new Promise((resolve) => {
     S.speaking = true; render();
@@ -530,7 +534,7 @@ function vadFrame(f) {
     return;
   }
   V.seg.push(f); V.segLen += f.length;
-  if (voice) { V.silent = 0; V.voiced++; } else V.silent++;
+  if (voice) { V.silent = 0; V.voiced++; V.lastVoice = performance.now(); } else V.silent++;
   if (!V.cut && V.voiced >= CUT_FRAMES && (S.speaking || audio)) { V.cut = true; holdVoice(); }
   if (V.silent >= END_FRAMES || V.segLen >= MAX_SEG) segEnd();
 }
@@ -543,7 +547,7 @@ function onHfFrame(c) {
 }
 function segStart() {
   V.seg = V.pre.splice(0); V.segLen = V.seg.reduce((a, c) => a + c.length, 0);
-  V.silent = 0; V.voiced = V.run; V.cut = false;
+  V.silent = 0; V.voiced = V.run; V.cut = false; V.lastVoice = performance.now();
   V.echoRisk = S.speaking || !!(audio && !audio.paused) || Date.now() - speakEndAt < 2500;
   S.hearing = true; render();
   clearTimeout(draftTimer);
@@ -576,7 +580,8 @@ function heard(a, cut, voiced = 0, echoRisk = true) {
   sttChain = sttChain.then(async () => {
     if (!sttReady) { release(); textLine('Whisper se charge encore…', 'listen'); return; }
     S.transcribing = true; render();
-    const r = await J.transcribe(a, false);
+    // jamais bloqué : au-delà de 20 s, on abandonne cette phrase (sinon toutes les suivantes attendraient derrière)
+    const r = await Promise.race([J.transcribe(a, false), sleep(20000).then(() => ({ error: 'transcription trop longue, phrase ignorée' }))]);
     S.transcribing = false; render();
     if (r.error) { release(); addMsg('error', 'Transcription impossible : ' + esc(r.error)); return; }
     const text = dedupe((r.text || '').trim());
@@ -613,7 +618,7 @@ function scheduleSend(last) {
 }
 function flushDraft() {
   if (!draft) return;
-  if (V.seg || S.transcribing) { draftTimer = setTimeout(flushDraft, 400); return; } // il parle encore : on attend
+  if ((V.seg && performance.now() - V.lastVoice < 700) || S.transcribing) { draftTimer = setTimeout(flushDraft, 300); return; } // il parle encore : on attend
   const text = draft; draft = '';
   const note = cutSentence ? `[L'utilisateur t'a coupé la parole pendant que tu disais : « ${cutSentence} ». Ne répète pas ce qui a déjà été dit ; intègre ce qu'il dit et reprends ou change de cap selon sa demande.]` : '';
   cutSentence = '';

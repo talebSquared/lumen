@@ -515,12 +515,15 @@ ipcMain.handle('set-config', (_e, patch) => {
 });
 ipcMain.handle('stt', async (_e, buf, interim) => {
   const audio = new Float32Array(buf);
+  if (!interim) tts.warm(config.voice); // il vient de parler : la voix de la réponse se prépare déjà
   try { return { text: await stt.transcribe(audio, (s) => send('stt-status', s)) }; }
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('tts', async (_e, text) => {
-  try { const r = await tts.synth(text, config.voice, config.rate); return { audio: r.audio, words: r.words }; }
-  catch (e) { return { error: e.message }; }
+  for (let i = 0; i < 2; i++) { // second essai tout de suite (connexion au service vocal qui ne répond pas)
+    try { const r = await tts.synth(text, config.voice, config.rate); return { audio: r.audio, words: r.words }; }
+    catch (e) { if (i === 1) return { error: e.message }; }
+  }
 });
 ipcMain.handle('open-external', (_e, url) => shell.openExternal(url));
 // Clé Gemini (facultative), saisie dans le menu : enregistrée dans les données de l'utilisateur, jamais dans le programme
