@@ -76,6 +76,13 @@ module.exports = {
 
     function handle(ev) {
       if (ev.session_id) sessionId = ev.session_id;
+      // Réseau : Claude Code réessaie seul (jusqu'à 10 fois) sans rien dire → Lumen paraissait figé. On le montre et on le dit une fois.
+      if (ev.type === 'system' && /retry/i.test(ev.subtype || '')) {
+        const n = ev.attempt ?? ev.retryAttempt ?? '?', max = ev.max_retries ?? ev.maxRetries ?? 10;
+        onEvent({ type: 'tool', icon: 'agent', label: `Connexion à Claude difficile (réseau), nouvel essai ${n}/${max}…` });
+        if (n === 1 || n === 2) onEvent({ type: 'text', text: 'La connexion à Claude passe mal, je réessaie. ' });
+        return;
+      }
       if (ev.type === 'stream_event') {
         const e = ev.event || {};
         if (e.type === 'message_start') { if (!busy) { busy = true; onEvent({ type: 'busy' }); } onEvent({ type: 'break' }); }
