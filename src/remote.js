@@ -30,7 +30,7 @@ form button{border:0;border-radius:22px;padding:0 18px;background:#4a8cff;color:
 <form id="f"><button type="button" id="mic">🎤</button><input id="in" placeholder="Parle à Lumen…" autocomplete="off"><button>OK</button></form>
 <div id="lock"><div class="orb" style="width:48px;height:48px"></div><div>Code d'accès</div><input id="pin" inputmode="numeric" maxlength="6" placeholder="••••••"></div>
 <script>
-const $=s=>document.getElementById(s),log=$('log');let pin=localStorage.pin||'',voice=localStorage.vo!=='0',cur=null,buf='';
+const $=s=>document.getElementById(s),log=$('log');let pin=localStorage.pin||'',voice=localStorage.vo!=='0',cur=null,buf='',mine=false; // mine : la page ne lit à voix haute que les réponses à SES demandes (sinon deux voix en même temps avec le PC)
 $('vo').textContent=voice?'🔊':'🔇';
 const add=(c,t)=>{const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.appendChild(d);log.scrollTop=1e9;return d};
 const tool=t=>{const d=document.createElement('div');d.className='t';d.textContent='· '+t;log.appendChild(d);log.scrollTop=1e9};
@@ -43,13 +43,13 @@ function connect(){
   es.onmessage=e=>{const ev=JSON.parse(e.data);
     if(ev.type==='text'){buf+=ev.text;if(!cur)cur=add('a','');cur.textContent=buf;log.scrollTop=1e9;$('orb').classList.add('busy')}
     else if(ev.type==='tool'&&ev.label)tool(ev.label);
-    else if(ev.type==='turn_done'){if(buf.trim())speak(buf);cur=null;buf='';$('orb').classList.remove('busy')}
+    else if(ev.type==='turn_done'){if(buf.trim()&&mine)speak(buf);mine=false;cur=null;buf='';$('orb').classList.remove('busy')}
     else if(ev.type==='busy')$('orb').classList.add('busy');
   };
 }
 function ask(){$('lock').style.display='flex';$('pin').focus()}
 $('pin').oninput=e=>{if(e.target.value.length>=6){pin=e.target.value;localStorage.pin=pin;e.target.value='';connect()}};
-$('f').onsubmit=e=>{e.preventDefault();const t=$('in').value.trim();if(!t)return;$('in').value='';add('u',t);cur=null;buf='';api('/say',{method:'POST',body:JSON.stringify({text:t})})};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('in').value.trim();if(!t)return;$('in').value='';add('u',t);cur=null;buf='';mine=true;api('/say',{method:'POST',body:JSON.stringify({text:t})})};
 $('st').onclick=()=>api('/stop',{method:'POST'});
 $('vo').onclick=()=>{voice=!voice;localStorage.vo=voice?'1':'0';$('vo').textContent=voice?'🔊':'🔇';if(!voice)speechSynthesis.cancel()};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;

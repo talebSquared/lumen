@@ -257,6 +257,7 @@ function playSpeech(text, r, myGen) {
     const finish = () => { if (done) return; done = true; spans.forEach((s) => { s.classList.add('on'); s.classList.remove('now'); }); resolve(); };
     if (hasAudio) {
       const url = URL.createObjectURL(new Blob([r.audio], { type: 'audio/mpeg' }));
+      if (audio && !audio.ended) audio.pause(); // jamais deux voix à la fois : la précédente s'arrête
       el = audio = new Audio(url);
       el.volume = S.duck ? 0.18 : 1;
       el.onended = () => { URL.revokeObjectURL(url); setTimeout(finish, 120); };
@@ -731,7 +732,7 @@ function draw(now) {
   g.clearRect(0, 0, W, W);
   const busy = st === 'thinking' || st === 'transcribing';
   // éclipse solaire : fond noir, la lune noire se déforme avec la voix et la lumière dorée part de son bord
-  { const sh = g.createRadialGradient(C, C, W * 0.2, C, C, W * 0.49); sh.addColorStop(0, 'rgba(7,7,12,.92)'); sh.addColorStop(0.45, 'rgba(7,7,12,.55)'); sh.addColorStop(1, 'rgba(7,7,12,0)'); g.beginPath(); g.arc(C, C, W * 0.49, 0, Math.PI * 2); g.fillStyle = sh; g.fill(); } // ombre douce, sans disque noir
+  // ombre autour du logo retirée (07/12/2026)
   const base = W * 0.23;
   const glow = 0.55 + level * 0.9 + (st === 'listening' ? 0.15 : 0);
   const halo = g.createRadialGradient(C, C, base * 0.9, C, C, base + W * (0.13 + level * 0.12));
