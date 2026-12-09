@@ -5,6 +5,12 @@ Vous parlez, Lumen vous écoute (Whisper en local), réfléchit et travaille ave
 
 > 🇬🇧 Lumen is a French-first voice desktop assistant (Electron) whose brain is Claude Code. Windows only. Install it from the Releases page or run it from source (see below).
 
+## Démonstration
+
+Demande vocale : *« Fais une présentation sur les réseaux de neurones. »* Lumen répond « C'est parti », puis fabrique et anime le schéma pendant qu'il explique.
+
+![Lumen dessine un réseau de neurones](assets/demo-reseau-neurones.png)
+
 ## Fonctionnalités
 
 - **Voix en entrée et en sortie** : reconnaissance vocale locale (Whisper large-v3-turbo sur la carte graphique via DirectML, ou sur le processeur) et voix neuronales Microsoft, avec sous-titres synchronisés mot à mot.
@@ -129,6 +135,15 @@ J.scene({ layout: 'split' }, [
 ```
 
 Ajoutez un bloc avec `J.module('nom', (el, arg, opts, J) => { … })` dans kit.js et documentez-le dans `src/scene-doc.js`.
+
+### Style d'illustration préféré
+
+L'utilisateur préfère nettement les **illustrations 2D plates** à la 3D (validé le 8 déc. 2026 sur la présentation des réseaux de neurones) :
+
+- style affiche vectorielle soignée, « faite main » : formes arrondies, aplats de couleurs douces, contours fins ;
+- légères ombres portées décalées façon **papier découpé**, fond clair (crème) ;
+- animations douces (signaux qui circulent, éléments qui s'allument), boucle lente ;
+- 3D seulement si elle est demandée explicitement.
 
 ## Sécurité
 
